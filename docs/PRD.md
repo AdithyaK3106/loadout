@@ -200,7 +200,7 @@ It installs with one command on any supported computer, runs entirely locally, a
   - runs `doctor`.
 
   It writes an **install manifest** of every change.
-- **FR-I3** `loadout plugins migrate` moves rarely used plugins' skills into the library and disables those plugins. `loadout plugins restore` reverses it.
+- **FR-I3** `loadout add` (a tick-box picker, also the last step of install) moves chosen plugins' and the user's own skills into the library and switches the originals off through settings only, and selects which catalog items are used. Running it again undoes. `loadout plugins list|migrate|restore` stay for scripts (amended 2026-12-01).
 - **FR-I4** `loadout self-update` checks the ed25519 signature of the release manifest, swaps the binary atomically (on Windows, renaming the running executable first), migrates state, and keeps the previous version for `loadout self-update --rollback`.
 - **FR-I5** `loadout uninstall` reverses every change in the install manifest exactly, and optionally keeps the data.
 - **FR-I6** Loadout's own MCP tools are allow-listed only with consent. **`loadout_call` is never allow-listed**, so downstream tool calls still go through the user's normal permission prompts.

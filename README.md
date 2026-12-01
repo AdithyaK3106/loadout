@@ -2,7 +2,7 @@
 
 Loadout picks the right Claude Code add-ons for each prompt and switches them on for you: skills, subagents, MCP servers and modes. Instead of dozens of skill descriptions sitting in every session, loadout keeps them dormant in a library and links only what the task needs, then removes them when the session ends.
 
-**Status: v0.2.0 beta.** It works end to end on Linux. macOS and Windows are tested by CI only, not yet by hand on real machines. Read "Known limits" before you rely on it.
+**Status: v0.2.1 beta.** It works end to end on Linux. macOS and Windows are tested by CI only, not yet by hand on real machines. Read "Known limits" before you rely on it.
 
 ## How it works
 
@@ -29,7 +29,7 @@ irm https://github.com/AdithyaK3106/loadout/releases/latest/download/install.ps1
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-The installer checks the binary's SHA-256, puts `loadout` on your PATH and runs `loadout install` (`--no-modify-path` / `-NoModifyPath` and `--no-setup` / `-NoSetup` skip those steps). `loadout install` changes these things, all recorded in a manifest (Claude Code's config folder is `~/.claude`, or `$CLAUDE_CONFIG_DIR`; `loadout uninstall` reverses the manifest, keeps any file you edited since, and switches plugins you migrated back on):
+The installer checks the binary's SHA-256, puts `loadout` on your PATH and runs `loadout install` (`--no-modify-path` / `-NoModifyPath` and `--no-setup` / `-NoSetup` skip those steps). `loadout install` ends with the `loadout add` picker (`--no-add` skips it; with no terminal it changes nothing). `loadout install` changes these things, all recorded in a manifest (Claude Code's config folder is `~/.claude`, or `$CLAUDE_CONFIG_DIR`; `loadout uninstall` reverses the manifest, keeps any file you edited since, and switches plugins you migrated back on):
 
 - adds hooks to `settings.json` (a backup is kept),
 - registers the `loadout` MCP server with Claude Code,
@@ -46,6 +46,22 @@ loadout doctor
 ```
 
 From source: `bun install --frozen-lockfile`, then `bun run src/cli/main.ts install` (needs [Bun](https://bun.sh) 1.4).
+
+## Choosing what loadout manages
+
+```sh
+loadout add
+```
+
+A tick-box list: your plugins, claude.ai skills, your own skills (user and this project) and loadout's catalog. Space ticks, → opens a plugin to untick single skills, Enter shows a summary and `y` applies it. Run it again any time; unticking undoes.
+
+- Loadout copies a skill and switches the original off in your settings. It never moves or deletes your files; project skills are switched off only in `.claude/settings.local.json`, so teammates are unaffected.
+- Switching a plugin off also removes its connectors, commands and hooks. Such plugins say so and start unticked.
+- Unticking one skill of a plugin still switches the whole plugin off, so that skill is not available anywhere.
+- A project skill is used only in its own project. A name that exists in both your skills and the project starts unticked, because one setting hides both.
+- Unticked catalog items are not used.
+- After the first move, `routing.default` becomes `auto` (unless you set it), because a moved skill is only found when prompts are routed.
+- Without a terminal: `loadout add --list`, or `loadout add <name>... --yes` (`--force` if something would be lost).
 
 ## Using it
 
@@ -67,7 +83,8 @@ Mostly you do nothing. Useful things to know:
 Command line:
 
 ```
-loadout install [--dry-run] [--allow-tools] [--statusline] | uninstall [--remove-data --yes]
+loadout add [--list] | add <name>... --yes [--force]
+loadout install [--dry-run] [--allow-tools] [--statusline] [--no-add] | uninstall [--remove-data --yes]
 loadout doctor [--json] | gc [--dry-run] | version
 loadout off | on [--project]        loadout pin | unpin <id> [--project]
 loadout trust | untrust <id>        (community add-ons need trust)
@@ -98,6 +115,7 @@ MIT, see [LICENSE](LICENSE). Add-ons in the registry keep their own licenses: [T
 
 ## More
 
+- Every feature with examples: [docs/GUIDE.md](docs/GUIDE.md)
 - Troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 - Security model: [docs/SECURITY.md](docs/SECURITY.md)
 - Questions and supported versions: [docs/FAQ.md](docs/FAQ.md)

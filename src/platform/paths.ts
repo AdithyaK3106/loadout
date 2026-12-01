@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -70,4 +71,13 @@ export function samePath(a: string, b: string, os: Os = realOs()): boolean {
   const fold = os.platform === "win32" || os.platform === "darwin";
   const n = (x: string) => (fold ? p.resolve(os.cwd, x).toLowerCase() : p.resolve(os.cwd, x));
   return n(a) === n(b);
+}
+
+// The project root: the nearest folder up from `start` with its own .claude folder (not the user's), else `start`.
+export async function projectRoot(start: string, claude: string): Promise<string> {
+  for (let d = start; ; d = path.dirname(d)) {
+    const c = path.join(d, ".claude");
+    if (!samePath(c, claude) && (await stat(c).then((x) => x.isDirectory(), () => false))) return d;
+    if (path.dirname(d) === d) return start;
+  }
 }

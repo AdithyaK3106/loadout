@@ -24,7 +24,7 @@ export async function startGateway(os: Os = realOs()): Promise<void> {
     return undefined;
   });
   const down = () => ({ error: { code: "LO-900", message: `gateway degraded: ${degraded}` } });
-  const server = new McpServer({ name: "loadout", version: "0.2.0" });
+  const server = new McpServer({ name: "loadout", version: "0.2.1" });
 
   const hooks = {
     _hook_prompt: (i: Record<string, unknown>) => (gw ? gw.hookPrompt(i) : {}),

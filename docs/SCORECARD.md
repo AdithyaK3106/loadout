@@ -701,3 +701,14 @@ Phase 4 code review gate (standard depth, 21 files): 4 critical, 10 warning, 6 i
 - **Live end to end:** MCP proxy, medium run and big run each 3 of 3; clean-machine session 2 of 3 (in one run the small model linked no skill). Clean install and uninstall with the real binary passed.
 - **Learned:** three live checks had gone stale without anyone noticing (opt-in `/load`, installed phase agents, hook handover). They only run when someone pays for them, so a design change can break them silently.
 - **Spend:** about $1.08.
+
+## v0.2.0 released (2026-12-01)
+- Public repo `AdithyaK3106/loadout`, signed release, all ten targets.
+- Checked on Linux against the real release in a throwaway home: one-line install, `library sync`, `registry build`, `doctor`, `self-update --check`, signature, uninstall. `settings.json` came back with the same settings but reformatted (a `settings.json.bak` stays). No live Claude session was run with the downloaded binary, and macOS and Windows were not tried by hand.
+
+## `loadout add` (2026-12-01, for v0.2.1)
+- **Built:** a tick-box picker (plugins, claude.ai skills, own skills, catalog), also the last step of install, with a notice for new items. Originals are switched off by settings only.
+- **Checked:** unit tests; the built binary in a real terminal (tmux) with adopt and full undo; clean install; live checks that the settings entries really unload originals.
+- **Found by running it, not by tests:** switched-off plugins were missing from the list (the main thing the owner wanted back); a warning printed twice.
+- **Found by the review:** nine data-safety problems, among them a read-only settings file being rewritten, a settings backup landing in the user's git repo, and project skills being routed in every project. All fixed test-first. Its one possible critical was disproved by a live check.
+- **Process:** Superpowers brainstorm, plan, native execution, one review. The owner reshaped the design after the first version ("like the npx pickers"), which cost one spec and no code.

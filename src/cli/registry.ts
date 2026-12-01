@@ -10,6 +10,8 @@ import { loadRegistry, userItemsDir } from "../core/registry/load";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
 import { seedCards } from "../core/cards/store";
+import { addCmd } from "./add";
+import { readControls, selected } from "../core/controls";
 const errOut = (s: string) => process.stderr.write(`${s}\n`);
 
 // `loadout registry build | validate | list [--type t]`. Items come from LOADOUT_REGISTRY_DIR, else <home>/registry/items, else the repo copy.
@@ -67,7 +69,8 @@ export async function libraryCmd(args: string[], os: Os = realOs()): Promise<num
       errOut(`unknown item: ${unknown.join(", ")}`);
       return 2;
     }
-    const items = ids.length ? ids.map((id) => reg.items.get(id)!) : [...reg.items.values()];
+    const controls = await readControls(home);
+    const items = ids.length ? ids.map((id) => reg.items.get(id)!) : [...reg.items.values()].filter((i) => selected(controls, i));
     // Exit priority: 5 network, then 1 other error, then 3 differences. A network failure stops the run.
     let code = 0;
     const rank = (c: number) => ({ 0: 0, 3: 1, 1: 2, 5: 3 })[c] ?? 2;
@@ -110,9 +113,14 @@ export async function libraryCmd(args: string[], os: Os = realOs()): Promise<num
 
 const flag = (args: string[], f: string) => args.includes(f);
 
-// `loadout install [--dry-run] [--allow-tools] | uninstall [--remove-data --yes] | doctor [--json]`
+// Install ends with the picker; with nobody to ask it only says what to run.
+export async function afterInstall(args: string[], os: Os, add: (args: string[], os: Os) => Promise<number> = addCmd): Promise<void> {
+  if (!flag(args, "--no-add") && !flag(args, "--dry-run")) await add([], os);
+}
+
+// `loadout install [--dry-run] [--allow-tools] [--no-add] | uninstall [--remove-data --yes] | doctor [--json]`
 export async function installCmd(cmd: string, args: string[], os: Os = realOs()): Promise<number> {
-  const known = { install: ["--dry-run", "--allow-tools", "--statusline"], uninstall: ["--remove-data", "--yes"], doctor: ["--json"] }[cmd] ?? [];
+  const known = { install: ["--dry-run", "--allow-tools", "--statusline", "--no-add"], uninstall: ["--remove-data", "--yes"], doctor: ["--json"] }[cmd] ?? [];
   const bad = args.filter((a) => !known.includes(a));
   if (bad.length) {
     errOut(`unknown option: ${bad.join(", ")}`);
@@ -121,6 +129,7 @@ export async function installCmd(cmd: string, args: string[], os: Os = realOs())
   try {
     if (cmd === "install") {
       await install({ os, dryRun: flag(args, "--dry-run"), allowTools: flag(args, "--allow-tools"), statusline: flag(args, "--statusline"), log: out });
+      await afterInstall(args, os);
       return 0;
     }
     if (cmd === "uninstall") {

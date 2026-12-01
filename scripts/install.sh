@@ -91,6 +91,8 @@ case ":$PATH:" in
 esac
 
 if [ "$SETUP" = 1 ]; then
-  "$DIR/loadout" install || die "the binary is installed but 'loadout install' failed; run it again to see why"
+  # `curl | sh` occupies stdin, so the picker at the end of install reads the terminal itself, when there is one.
+  if (: </dev/tty) 2>/dev/null; then tty=/dev/tty; else tty=/dev/null; fi
+  "$DIR/loadout" install <"$tty" || die "the binary is installed but 'loadout install' failed; run it again to see why"
   say "next: loadout library sync && loadout registry build, then restart Claude Code"
 fi

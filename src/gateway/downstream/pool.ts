@@ -68,7 +68,7 @@ export class Pool {
     const transport = spec.url
       ? new StreamableHTTPClientTransport(new URL(spec.url), { requestInit: { headers: spec.headers, redirect: "error" } })
       : new StdioClientTransport({ command: spec.command!, args: spec.args, env: { ...getDefaultEnvironment(), ...passed, ...spec.env }, stderr: "ignore" });
-    const client = new Client({ name: "loadout", version: "0.2.0" });
+    const client = new Client({ name: "loadout", version: "0.2.1" });
     const l: Live = { client, transport, lastUsed: this.now(), busy: 0 };
     transport.onclose = () => {
       if (this.live.get(id) === l) {

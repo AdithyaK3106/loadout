@@ -35,6 +35,13 @@ function world(opts: { extras?: string[]; link?: boolean } = {}) {
   return { d, home, claude, p: { home, claude }, o, settings };
 }
 
+function synced0(w: ReturnType<typeof world>) {
+  const acct = path.join(w.claude, "plugins", "synced", "a1");
+  fs.mkdirSync(path.join(acct, "sales", "skills", "pitch"), { recursive: true });
+  fs.writeFileSync(path.join(acct, "sales", "skills", "pitch", "SKILL.md"), "---\nname: pitch\n---\nv1\n");
+  fs.writeFileSync(path.join(acct, "manifest.json"), JSON.stringify({ plugins: [{ name: "sales", marketplaceName: "acct" }] }));
+}
+
 describe("plugin migration", () => {
   test("list shows enabled plugins with skills and ignores bad keys and paths outside the plugins folder", async () => {
     const w = world({ extras: ["commands"] });
@@ -151,6 +158,23 @@ describe("plugin migration", () => {
     expect(fs.readdirSync(path.join(w.claude, "skills")).filter((n) => n.startsWith("lo-"))).toEqual([]);
   });
 
+  test("the skills option copies only those, and the plugin still goes off", async () => {
+    const w = world();
+    const r = await migratePlugin(w.p, w.o, "fancy@mkt", { skills: ["beta"] });
+    expect(r.items).toEqual(["plugin/fancy-mkt/beta"]);
+    expect(w.settings().enabledPlugins["fancy@mkt"]).toBe(false);
+  });
+
+  test("an invalid settings.json changes nothing", async () => {
+    const w = world();
+    synced0(w);
+    fs.writeFileSync(path.join(w.claude, "settings.json"), "{ not json");
+    await expect(migratePlugin(w.p, w.o, "sales@acct")).rejects.toThrow("settings.json");
+    expect(fs.readFileSync(path.join(w.claude, "settings.json"), "utf8")).toBe("{ not json");
+    expect(fs.existsSync(path.join(w.home, "library"))).toBe(false);
+    expect(fs.existsSync(path.join(w.home, "state", "plugins-migrated.json"))).toBe(false);
+  });
+
   test("a plugin that is already switched off is not migrated", async () => {
     const w = world();
     const st = w.settings();
@@ -193,25 +217,34 @@ describe("DOGFOOD #46: plugins synced from the claude.ai account", () => {
     fs.writeFileSync(path.join(acct, "sales", "skills", "call-prep", "SKILL.md"), "---\nname: call-prep\ndescription: Prepare for a sales call\n---\nbody\n");
     fs.writeFileSync(path.join(acct, "manifest.json"), JSON.stringify({ plugins: [{ name: "sales", marketplaceName: "knowledge-work-plugins", installationPreference: "available" }, { name: "../evil", marketplaceName: "x" }] }));
   };
-  test("listed as synced; migrate copies the skills, never touches settings, and says the user must switch it off in claude.ai; restore undoes the copy", async () => {
+  test("listed as synced; migrate copies the skills and switches name@synced off in local settings; restore puts it back", async () => {
     const w = world();
     synced(w);
     const l = (await listPlugins(w.p)).find((x) => x.key === "sales@knowledge-work-plugins")!;
     expect(l).toMatchObject({ synced: true, enabled: true });
     expect(l.skills.map((s) => s.name)).toEqual(["call-prep"]);
     expect((await listPlugins(w.p)).some((x) => x.key.includes("evil"))).toBe(false);
-    const before = fs.readFileSync(path.join(w.claude, "settings.json"), "utf8");
+    const before = w.settings();
     const r = await migratePlugin(w.p, w.o, "sales@knowledge-work-plugins");
-    expect(r).toMatchObject({ turnOff: "claude.ai", items: ["plugin/sales-knowledge-work-plugins/call-prep"] });
-    expect(fs.readFileSync(path.join(w.claude, "settings.json"), "utf8")).toBe(before);
+    expect(r.items).toEqual(["plugin/sales-knowledge-work-plugins/call-prep"]);
+    expect(w.settings().enabledPlugins["sales@synced"]).toBe(false);
     expect(fs.existsSync(path.join(w.home, "library", "plugin__sales-knowledge-work-plugins__call-prep", "SKILL.md"))).toBe(true);
-    expect(await stillOnAfterMigrate(w.p)).toEqual(["sales@knowledge-work-plugins"]); // doctor warns until the user switches it off
-    fs.mkdirSync(path.join(w.d, "proj", ".claude"), { recursive: true });
-    fs.writeFileSync(path.join(w.d, "proj", ".claude", "settings.local.json"), JSON.stringify({ skillOverrides: { "sales:call-prep": "off" } }));
-    expect(await stillOnAfterMigrate(w.p, path.join(w.d, "proj"))).toEqual([]); // switched off with /skills in this project
+    expect(await stillOnAfterMigrate(w.p)).toEqual([]);
     await restorePlugin(w.p, w.o, "sales@knowledge-work-plugins");
-    expect(fs.readFileSync(path.join(w.claude, "settings.json"), "utf8")).toBe(before);
+    expect(w.settings()).toEqual(before); // the key was absent before, so it is absent again
     expect(fs.existsSync(path.join(w.home, "library", "plugin__sales-knowledge-work-plugins__call-prep"))).toBe(false);
+  });
+  test("a record written by 0.2.0 (previous \"synced\") still restores without touching settings", async () => {
+    const w = world();
+    synced(w);
+    await migratePlugin(w.p, w.o, "sales@knowledge-work-plugins");
+    const rec = path.join(w.home, "state", "plugins-migrated.json");
+    const r = JSON.parse(fs.readFileSync(rec, "utf8"));
+    r["sales@knowledge-work-plugins"] = { previous: "synced", items: r["sales@knowledge-work-plugins"].items, at: r["sales@knowledge-work-plugins"].at };
+    fs.writeFileSync(rec, JSON.stringify(r));
+    const before = w.settings();
+    expect((await restorePlugin(w.p, w.o, "sales@knowledge-work-plugins")).synced).toBe(true);
+    expect(w.settings()).toEqual(before);
   });
   test("DOGFOOD #56: switched off with /plugin (enabledPlugins \"sales@synced\": false) counts as off and is not listed twice", async () => {
     const w = world();
@@ -223,7 +256,7 @@ describe("DOGFOOD #46: plugins synced from the claude.ai account", () => {
     expect(l.some((x) => x.key === "sales@synced")).toBe(false);
     expect(await stillOnAfterMigrate(w.p)).toEqual([]);
   });
-  test("DOGFOOD #49: standalone synced skills migrate one at a time; /skills override anthropic-skills:<name> counts as off", async () => {
+  test("DOGFOOD #49: standalone synced skills migrate one at a time and are switched off with skillOverrides", async () => {
     const w = world();
     const acct = path.join(w.claude, "skills", "synced", "acct-1");
     for (const n of ["pptx", "docs"]) {
@@ -235,11 +268,12 @@ describe("DOGFOOD #46: plugins synced from the claude.ai account", () => {
     const l = (await listPlugins(w.p)).filter((x) => x.key.endsWith("@anthropic-skills")).map((x) => x.key);
     expect(l).toEqual(["pptx@anthropic-skills", "docs@anthropic-skills"]);
     const r = await migratePlugin(w.p, w.o, "pptx@anthropic-skills");
-    expect(r).toMatchObject({ turnOff: "claude.ai", items: ["plugin/pptx-anthropic-skills/pptx"] });
+    expect(r.items).toEqual(["plugin/pptx-anthropic-skills/pptx"]);
     expect(fs.existsSync(path.join(w.home, "library", "plugin__pptx-anthropic-skills__pptx", "SKILL.md"))).toBe(true);
-    expect(await stillOnAfterMigrate(w.p)).toEqual(["pptx@anthropic-skills"]);
-    fs.writeFileSync(path.join(w.claude, "settings.json"), JSON.stringify({ ...w.settings(), skillOverrides: { "anthropic-skills:pptx": "off" } }));
+    expect(w.settings().skillOverrides).toEqual({ "anthropic-skills:pptx": "off" });
     expect(await stillOnAfterMigrate(w.p)).toEqual([]);
+    await restorePlugin(w.p, w.o, "pptx@anthropic-skills");
+    expect(w.settings().skillOverrides).toBeUndefined(); // there was none before
   });
 });
 
@@ -260,6 +294,7 @@ describe("DOGFOOD #80", () => {
     const rec = path.join(w.home, "state", "plugins-migrated.json");
     fs.rmSync(rec);
     fs.mkdirSync(rec);
+    fs.writeFileSync(path.join(w.claude, "settings.json"), JSON.stringify({ enabledPlugins: {} })); // switched on again, so it gets as far as the record
     await expect(migratePlugin(w.p, w.o, "sales@acct")).rejects.toThrow();
     expect(fs.existsSync(skill)).toBe(true);
     expect(fs.existsSync(path.join(userItemsDir(w.home), "plugin__sales-acct__pitch.yaml"))).toBe(true);

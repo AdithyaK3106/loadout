@@ -1,19 +1,8 @@
-import { checkMigratable, listPlugins, migratePlugin, restorePlugin, SYNCED_SKILLS } from "../core/plugins/migrate";
-import { stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { realOs, resolvePaths, samePath } from "../platform/paths";
+import { checkMigratable, listPlugins, migratePlugin, restorePlugin } from "../core/plugins/migrate";
+import { projectRoot, realOs, resolvePaths } from "../platform/paths";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
 const USAGE = "usage: loadout plugins list | migrate <name@marketplace>... [--yes] [--force] | restore <name@marketplace>...\n";
-
-// The project root: the nearest folder up from `start` with its own .claude folder (not the user's), else `start`.
-async function projectRoot(start: string, claude: string): Promise<string> {
-  for (let d = start; ; d = dirname(d)) {
-    const c = join(d, ".claude");
-    if (!samePath(c, claude) && (await stat(c).then((x) => x.isDirectory(), () => false))) return d;
-    if (dirname(d) === d) return start;
-  }
-}
 
 // Without --yes, migrate only shows what it would do.
 export async function pluginsCmd(args: string[]): Promise<number> {
@@ -38,7 +27,7 @@ export async function pluginsCmd(args: string[]): Promise<number> {
         for (const k of keys) {
           try {
             const { info, ids } = await checkMigratable(paths, k, { force });
-            out(`${k}: would copy ${ids.length} skill(s) into the loadout library and ${info.synced ? "ask you to switch the plugin off in claude.ai (it comes from your account)" : "switch the plugin off"}`);
+            out(`${k}: would copy ${ids.length} skill(s) into the loadout library and switch ${info.synced ? "it off in your local settings (your claude.ai account is not changed)" : "the plugin off"}`);
           } catch (e) {
             out(`${k}: would not work: ${(e as Error).message.replace(/^LO-\d+ \w+: /, "")}`);
           }
@@ -51,12 +40,7 @@ export async function pluginsCmd(args: string[]): Promise<number> {
         try {
           if (sub === "migrate") {
             const r = await migratePlugin(paths, os, k, { force });
-            const sk = k.endsWith(`@${SYNCED_SKILLS}`) ? `${SYNCED_SKILLS}:${k.split("@")[0]}` : undefined;
-            out(sk
-              ? `${k}: copied to the library. Now switch "${sk}" off with /skills in Claude Code (or in claude.ai), if it is not off already: until then it loads twice. Then restart Claude Code sessions.`
-              : r.turnOff
-              ? `${k}: ${r.items.length} skill(s) copied to the library. Now switch "${k.split("@")[0]}" off in your claude.ai plugin settings: it comes from your account, so loadout does not change it. Until then its skills load twice. Then restart Claude Code sessions.`
-              : `${k}: ${r.items.length} skill(s) moved to the library, plugin switched off. Restart Claude Code sessions to pick it up.`);
+            out(`${k}: ${r.items.length} skill(s) moved to the library and the original switched off. Restart Claude Code sessions to pick it up.`);
           } else {
             const r = await restorePlugin(paths, os, k);
             out(`${k}: ${r.removed.length} item(s) removed from the library${r.synced ? "; switch the plugin back on in claude.ai if you turned it off" : ", plugin switched back on"}`);

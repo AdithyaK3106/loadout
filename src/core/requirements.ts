@@ -7,11 +7,13 @@ export interface ReqEnv {
   hasBinary: (name: string) => boolean;
   hasSecret: (name: string) => Promise<boolean>;
   trusted: string[];
+  selected?: (item: RegistryItem) => boolean;
 }
 
 // First unmet requirement as a short reason with a fix hint, or undefined (FR-A6, FR-S2). Never includes a secret's value.
 export async function unmet(item: RegistryItem, env: ReqEnv): Promise<string | undefined> {
   if (!item.platforms.includes(env.platform)) return `not supported on ${env.platform}`;
+  if (env.selected && !env.selected(item)) return `not selected: run "loadout add"`;
   if (item.trust === "community" && !env.trusted.includes(item.id)) return `community item: run "loadout trust ${item.id}" first`;
   const r = item.requires;
   if (!r) return undefined;

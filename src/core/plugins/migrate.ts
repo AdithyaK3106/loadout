@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from "node:fs/promises";
-import { basename, join, relative, isAbsolute } from "node:path";
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { basename, dirname, join, relative, isAbsolute } from "node:path";
 import { LoadoutError } from "../../platform/errors";
-import { readJsonWithBak, writeJsonAtomic } from "../../platform/fsx";
+import { readJsonWithBak, writeFileAtomic, writeJsonAtomic } from "../../platform/fsx";
 import { forgetItems } from "../activators/skills";
 import { cardDir } from "../cards/store";
 import { setTrust } from "../controls";
@@ -19,14 +19,55 @@ const MAX_BYTES = 20 * 1024 * 1024;
 
 export interface PluginSkill { name: string; dir: string; description: string }
 // extras: what else the plugin provides (commands, agents, hooks, MCP servers). Switching the plugin off would remove those too.
-// synced: the plugin comes from the user's claude.ai account (<claude>/plugins/synced); only the user can switch it off, in claude.ai.
+// synced: the plugin comes from the user's claude.ai account (<claude>/plugins/synced); switching one off is a local settings entry.
 export interface PluginInfo { key: string; enabled: boolean; installPath?: string; skills: PluginSkill[]; extras: string[]; synced?: boolean }
 interface Paths { home: string; claude: string }
-const stateFile = (home: string) => join(home, "state", "plugins-migrated.json");
-type Record_ = Record<string, { previous: boolean | "synced"; items: string[]; at: string }>;
+export const stateFile = (home: string) => join(home, "state", "plugins-migrated.json");
+// switch: the one settings entry migrate wrote, and what was there before (absent = no entry).
+// file: only for a project skill; everything else is in the user's settings.json.
+export interface Switch { field: "enabledPlugins" | "skillOverrides"; key: string; before?: unknown; file?: string }
+// previous "synced" without a switch is a 0.2.0 record: that version asked the user to switch the plugin off themself.
+export type Record_ = Record<string, { previous: boolean | "synced"; switch?: Switch; items: string[]; at: string }>;
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-const clean = (s: string, n: number) => s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+// A settings file that does not parse, or that its owner made read-only, is never rewritten (a rename would silently replace it).
+export async function readSettingsFile(file: string): Promise<Record<string, unknown>> {
+  const mode = await stat(file).then((s) => s.mode, () => undefined);
+  if (mode !== undefined && !(mode & 0o200)) throw new LoadoutError("LO-101", `${file} is read-only: nothing was changed`, { path: file });
+  const text = await readFile(file, "utf8").catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return "";
+    throw e;
+  });
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new LoadoutError("LO-101", `${file} is not valid JSON: fix it first (nothing was changed)`, { path: file });
+  }
+}
+
+// Writes one entry, or removes it when `value` is undefined. No .bak beside it: in a project that copy is not gitignored,
+// and `loadout add` keeps its own backup in the data folder.
+export async function setEntry(file: string, field: Switch["field"], key: string, value: unknown): Promise<void> {
+  if (value === undefined && !existsSync(file)) return; // a project that has gone is not recreated
+  const settings = await readSettingsFile(file);
+  const map = { ...(settings[field] as Record<string, unknown> | undefined) };
+  if (value === undefined) delete map[key];
+  else map[key] = value;
+  const next: Record<string, unknown> = { ...settings, [field]: map };
+  if (!Object.keys(map).length) delete next[field];
+  await mkdir(dirname(file), { recursive: true });
+  await writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+// Account plugins are switched off the way /plugin does it (DOGFOOD #56): the claude.ai account is never touched.
+function switchFor(info: PluginInfo): Switch {
+  const [name, market] = info.key.split("@") as [string, string];
+  if (market === SYNCED_SKILLS) return { field: "skillOverrides", key: `${SYNCED_SKILLS}:${name}` };
+  return { field: "enabledPlugins", key: info.synced ? `${name}@synced` : info.key };
+}
+
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const clean = (s: string, n: number) => s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const inside = (root: string, p: string) => {
   const r = relative(root, p);
   return r !== ".." && !r.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute(r);
@@ -103,6 +144,10 @@ async function scan(installPath: string, skills: PluginSkill[], extras: string[]
     if (e.isDirectory() && (await lstat(join(dir, "SKILL.md")).then((s) => s.isFile(), () => false))) skills.push({ name: e.name, dir, description: await skillDescription(join(dir, "SKILL.md")) });
   }
   for (const x of ["commands", "agents", "hooks", ".mcp.json"]) if (await lstat(join(installPath, x)).then(() => true, () => false)) extras.push(x.replace(/^\./, ""));
+  // A manifest can declare the same things inline.
+  const manifest = (await readJsonWithBak<Record<string, unknown>>(join(installPath, ".claude-plugin", "plugin.json")).catch(() => undefined))?.value ?? {};
+  for (const [field, name] of [["commands", "commands"], ["agents", "agents"], ["hooks", "hooks"], ["mcpServers", "mcp.json"], ["outputStyles", "output styles"], ["lspServers", "language servers"]] as const)
+    if (manifest[field] && !extras.includes(name)) extras.push(name);
 }
 
 // Plugins synced from the user's claude.ai account: <claude>/plugins/synced/<account>/manifest.json lists them (name, marketplaceName).
@@ -130,7 +175,7 @@ async function listSynced(claude: string, enabledPlugins: Record<string, unknown
 
 // Checks a skill folder (no links, within the caps), then copies it next to its destination and renames it into place,
 // so a failure never leaves a half-copied library folder or deletes a good one first.
-async function copySkill(src: string, dst: string): Promise<void> {
+export async function copySkill(src: string, dst: string): Promise<void> {
   let files = 0;
   let bytes = 0;
   const check = async (dir: string): Promise<void> => {
@@ -156,25 +201,25 @@ async function copySkill(src: string, dst: string): Promise<void> {
   }
 }
 
-// turnOff: "claude.ai" when only the user can switch the plugin off (an account-synced plugin).
-export interface MigrateResult { plugin: string; items: string[]; turnOff?: "claude.ai" }
+export interface MigrateResult { plugin: string; items: string[] }
 
 // Ids carry the marketplace, so foo@a and foo@b never share an id or a library folder.
-const idOf = (key: string, skill: string) => {
+export const idOf = (key: string, skill: string) => {
   const [name, market] = key.split("@") as [string, string];
   const n = slug(name);
   const m = slug(market);
   const sk = slug(skill);
   return n && m && sk ? { id: `plugin/${n}-${m}/${sk}`, lib: `plugin__${n}-${m}__${sk}` } : undefined;
 };
-const ITEM_ID = /^plugin\/[a-z0-9-]+\/[a-z0-9-]+$/;
+const ITEM_ID = /^(plugin|local)\/[a-z0-9-]+\/[a-z0-9-]+$/;
 
-export async function checkMigratable(p: Paths, key: string, o: { force?: boolean } = {}): Promise<{ info: PluginInfo; ids: { id: string; lib: string; skill: PluginSkill }[] }> {
+// off: a plugin the user already switched off may be taken too (`loadout add`); it stays off when undone.
+export async function checkMigratable(p: Paths, key: string, o: { force?: boolean; off?: boolean } = {}): Promise<{ info: PluginInfo; ids: { id: string; lib: string; skill: PluginSkill }[] }> {
   if (!PLUGIN_KEY.test(key)) throw new LoadoutError("LO-101", `not a plugin key (name@marketplace): ${key.slice(0, 80)}`);
   const info = (await listPlugins(p)).find((x) => x.key === key);
-  if (!info || !info.enabled) throw new LoadoutError("LO-101", `${key} is not an enabled plugin in your settings or claude.ai account`);
+  if (!info || (!info.enabled && !o.off)) throw new LoadoutError("LO-101", `${key} is not an enabled plugin in your settings or claude.ai account`);
   if (!info.installPath || !info.skills.length) throw new LoadoutError("LO-101", `${key} has no skills to migrate`);
-  if (info.extras.length && !o.force) throw new LoadoutError("LO-101", `${key} also provides ${info.extras.join(", ")}, which switching it off would remove (use --force to migrate anyway)`);
+  if (info.enabled && info.extras.length && !o.force) throw new LoadoutError("LO-101", `${key} also provides ${info.extras.join(", ")}, which switching it off would remove (use --force to migrate anyway)`);
   const ids = info.skills.map((s) => ({ ...(idOf(key, s.name) ?? { id: "", lib: "" }), skill: s }));
   const bad = ids.filter((x) => !x.id).map((x) => x.skill.name);
   const seen = new Set<string>();
@@ -184,9 +229,15 @@ export async function checkMigratable(p: Paths, key: string, o: { force?: boolea
 }
 
 // All or nothing: every skill is staged first; if any cannot be migrated nothing changes and the plugin stays on.
-export async function migratePlugin(p: Paths, os: Os, key: string, o: { force?: boolean; now?: Date } = {}): Promise<MigrateResult> {
+// `skills` limits what is copied; the plugin is switched off either way.
+export async function migratePlugin(p: Paths, os: Os, key: string, o: { force?: boolean; off?: boolean; now?: Date; skills?: string[] } = {}): Promise<MigrateResult> {
   const now = o.now ?? new Date();
-  const { info, ids } = await checkMigratable(p, key, o);
+  const found = await checkMigratable(p, key, o);
+  const info = found.info;
+  const ids = o.skills ? found.ids.filter((x) => o.skills!.includes(x.skill.name)) : found.ids;
+  if (!ids.length) throw new LoadoutError("LO-101", `${key}: none of the named skills exist`);
+  const settingsPath = join(p.claude, "settings.json");
+  const settings = await readSettingsFile(settingsPath); // before anything is copied
   const items: string[] = [];
   const made: string[] = [];
   const yamls: string[] = [];
@@ -210,21 +261,19 @@ export async function migratePlugin(p: Paths, os: Os, key: string, o: { force?: 
     }
     // The undo record comes before the switch, so a plugin is never off without a way back.
     const rec = ((await readJsonWithBak<Record_>(stateFile(p.home)).catch(() => undefined))?.value ?? {}) as Record_;
-    rec[key] = { previous: info.synced ? "synced" : true, items, at: now.toISOString() };
+    const earlier = rec[key];
+    const sw = switchFor(info);
+    // A repeat migration keeps what was there the first time, not our own "off".
+    sw.before = earlier?.switch ? earlier.switch.before : (settings[sw.field] as Record<string, unknown> | undefined)?.[sw.key];
+    rec[key] = { previous: info.synced ? "synced" : true, switch: sw, items, at: now.toISOString() };
     await mkdir(join(p.home, "state"), { recursive: true });
     await writeJsonAtomic(stateFile(p.home), rec);
     for (const id of items) await setTrust(p.home, id, true); // the user asked for these, so they need no separate `loadout trust`
-    if (info.synced) {
-      await writeRegistryFiles(p.home, await loadRegistry(registryDirFor(os, p.home), userItemsDir(p.home)));
-      return { plugin: key, items, turnOff: "claude.ai" }; // loadout never changes the user's account
-    }
-    const sf = join(p.claude, "settings.json");
-    const settings = ((await readJsonWithBak<Record<string, unknown>>(sf))?.value ?? {}) as { enabledPlugins?: Record<string, unknown> };
-    settings.enabledPlugins = { ...settings.enabledPlugins, [key]: false };
     try {
-      await writeJsonAtomic(sf, settings);
+      await setEntry(settingsPath, sw.field, sw.key, sw.field === "skillOverrides" ? "off" : false);
     } catch (e) {
-      delete rec[key];
+      if (earlier) rec[key] = earlier;
+      else delete rec[key];
       await writeJsonAtomic(stateFile(p.home), rec).catch(() => {});
       throw e;
     }
@@ -244,15 +293,13 @@ export async function restorePlugin(p: Paths, os: Os, key: string): Promise<{ pl
   const r = rec[key];
   if (!r) throw new LoadoutError("LO-101", `${key} was not migrated by loadout`);
   const ids = r.items.filter((i) => ITEM_ID.test(i)); // the record is data on disk: only well-formed ids are acted on
-  if (r.previous !== "synced") {
-    const sf = join(p.claude, "settings.json");
-    const settings = ((await readJsonWithBak<Record<string, unknown>>(sf))?.value ?? {}) as { enabledPlugins?: Record<string, unknown> };
-    settings.enabledPlugins = { ...settings.enabledPlugins, [key]: r.previous };
-    await writeJsonAtomic(sf, settings); // switch it back on first: a failure later leaves the plugin working
-  }
+  // Switch it back on first: a failure later leaves the original working.
+  const legacy = !r.switch;
+  if (r.switch) await setEntry(r.switch.file ?? join(p.claude, "settings.json"), r.switch.field, r.switch.key, r.switch.before);
+  else if (r.previous !== "synced") await setEntry(join(p.claude, "settings.json"), "enabledPlugins", key, r.previous);
   await forgetItems({ home: p.home, claude: p.claude, sessionId: "", pid: process.pid }, ids).catch(() => {}); // links to what is about to go
   for (const id of ids) {
-    const lib = id.replace(/^plugin\//, "plugin__").replace("/", "__");
+    const lib = id.replaceAll("/", "__");
     await rm(join(userItemsDir(p.home), `${lib}.yaml`), { force: true });
     await rm(join(p.home, "library", lib), { recursive: true, force: true });
     await rm(cardDir(p.home, id), { recursive: true, force: true });
@@ -261,7 +308,7 @@ export async function restorePlugin(p: Paths, os: Os, key: string): Promise<{ pl
   delete rec[key];
   await writeJsonAtomic(stateFile(p.home), rec);
   await writeRegistryFiles(p.home, await loadRegistry(registryDirFor(os, p.home), userItemsDir(p.home)));
-  return { plugin: key, removed: ids, ...(r.previous === "synced" ? { synced: true } : {}) };
+  return { plugin: key, removed: ids, ...(legacy && r.previous === "synced" ? { synced: true } : {}) };
 }
 
 // Account-synced plugins loadout has copied that are still on (the user has not switched them off in claude.ai yet).

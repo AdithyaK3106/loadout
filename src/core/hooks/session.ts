@@ -6,6 +6,7 @@ import { gcLinks, releaseSession } from "../activators/skills";
 import { pruneEvents } from "../events";
 import { SID_RE } from "../ids";
 import { contextOut } from "../hookio";
+import { newNotice } from "../add/seen";
 import { pidAlive as alive } from "../../platform/proc";
 import { loadRun, type Run } from "../runs/store";
 import { loadSession } from "../state/session";
@@ -56,7 +57,11 @@ export function runLine(run: Run, now = Date.now()): string | undefined {
 // SessionStart output: the run summary on resume/compact, the bootstrap line on startup/clear.
 export async function sessionStartOut(stdin: string, os: Os = realOs()): Promise<string> {
   const r = await resumeSummary(stdin, os);
-  return r !== "{}" ? r : sessionStart(stdin);
+  if (r !== "{}") return r;
+  const base = sessionStart(stdin);
+  if (parse(stdin).source !== "startup") return base;
+  const notice = await newNotice(os);
+  return notice ? JSON.stringify(contextOut("SessionStart", `${BOOTSTRAP}\n${notice}`)) : base;
 }
 
 // A session whose gateway is already gone gets its links released here; a live gateway releases its own.

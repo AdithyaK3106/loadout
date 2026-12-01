@@ -18,7 +18,8 @@ import { activateSkills, type ActCtx, ensureSkillsDir, gcLinks, releaseRun, rele
 import { loadConfig } from "../core/config";
 import { defaults as defaultSettings, loadSettings } from "../core/settings";
 import { availableModel, fingerprint, isModelError, markUnavailable } from "../core/models";
-import { isOff, pinsFor, readControls } from "../core/controls";
+import { isOff, pinsFor, readControls, selected } from "../core/controls";
+import { inProject } from "../core/plugins/skills";
 import { detectProject, type ProjectInfo } from "../core/detect";
 import { type ReqEnv, unmet } from "../core/requirements";
 import { logEvent, type EventKind } from "../core/events";
@@ -169,8 +170,8 @@ export class Gateway {
   // FR-A6 / FR-S2: id -> why it cannot be activated. Fails open to "no restrictions" if the controls file is unreadable.
   private async blocked(ids: string[], dir: string): Promise<Map<string, string>> {
     const out = new Map<string, string>();
-    const trusted = (await readControls(this.home)).trusted;
-    const env: ReqEnv = { platform: this.platform, project: this.project_(dir), hasBinary: this.env.hasBinary, hasSecret: memo(this.env.hasSecret), trusted };
+    const controls = await readControls(this.home);
+    const env: ReqEnv = { platform: this.platform, project: this.project_(dir), hasBinary: this.env.hasBinary, hasSecret: memo(this.env.hasSecret), trusted: controls.trusted, selected: (it) => selected(controls, it) && inProject(it.id, dir) };
     for (const id of new Set(ids)) {
       const it = this.registry.items.get(id);
       let why = it ? await unmet(it, env).catch(() => undefined) : undefined;
@@ -860,13 +861,16 @@ export class Gateway {
         },
         setup: { unmet: Object.fromEntries(await this.blocked([...this.registry.items.values()].filter((i) => i.requires || i.trust === "community" || !i.platforms.includes(this.platform)).map((i) => i.id), dir)) },
         // an item the lock records with no library content can never activate, so the scout should not spend a pick on it
-        index: await this.routable(),
+        index: await this.routable(dir),
       };
   }
 
-  private async routable() {
+  private async routable(dir: string) {
     const { lock } = await readLockState(this.home);
+    const controls = await readControls(this.home);
     const keep = await Promise.all(this.registry.index.map(async (e) => {
+      const it = this.registry.items.get(e[0]);
+      if (it && (!selected(controls, it) || !inProject(it.id, dir))) return false;
       if (lock?.items[e[0]]?.sha256 !== null) return true;
       const item = this.registry.items.get(e[0])!;
       return runsInline(item, itemSource(this.home, item)!);

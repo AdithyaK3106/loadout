@@ -8,10 +8,11 @@ import { cardsCmd } from "./cards";
 import { supportBundleCmd } from "./support";
 import { selfUpdateCmd } from "./update";
 import { installCmd, libraryCmd, registryCmd } from "./registry";
+import { addCmd } from "./add";
 
 // The release build bakes the tag in (scripts/release-build.ts); a dev run says so.
-export const VERSION = process.env.LOADOUT_BUILD_VERSION ?? "0.2.0-dev";
-const USAGE = "usage: loadout install | uninstall | doctor | gc | off | on | pin | unpin | trust | untrust | config | secrets | plugins | cards | stats | support-bundle [--out <file>] | self-update | gateway | registry <build|validate|list> | library <sync|verify|export|import> | version\n";
+export const VERSION = process.env.LOADOUT_BUILD_VERSION ?? "0.2.1-dev";
+const USAGE = "usage: loadout install | uninstall | add | doctor | gc | off | on | pin | unpin | trust | untrust | config | secrets | plugins | cards | stats | support-bundle [--out <file>] | self-update | gateway | registry <build|validate|list> | library <sync|verify|export|import> | version\n";
 
 export async function main(argv: string[]): Promise<number> {
   switch (argv[0]) {
@@ -33,6 +34,8 @@ export async function main(argv: string[]): Promise<number> {
       return supportBundleCmd(argv.slice(1), VERSION);
     case "stats":
       return statsCmd(argv.slice(1));
+    case "add":
+      return addCmd(argv.slice(1));
     case "plugins":
       return pluginsCmd(argv.slice(1));
     case "cards":
