@@ -1,0 +1,19 @@
+id: obra/superpowers/verification-before-completion
+type: piece
+name: Verification Before Completion
+summary: Prove the work with fresh evidence before saying it is done.
+aliases: [verification-before-completion]
+tags: [process]
+stacks: [any]
+phases: [code, tests, fix, report]
+triggers: []
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__verification-before-completion }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/verification-before-completion
+  license: MIT
+  sha256: "6ca52ecd93069a3479cfa9c64a9d4563b83bce199534ac9fd2dcaaebda8298fa"

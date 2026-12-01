@@ -1,0 +1,1 @@
+{"command":"marketplace-update","outcome":"ok","marketplace":"lo-mk","message":"Validating local marketplace\nSuccessfully updated marketplace: lo-mk"}

@@ -1,0 +1,19 @@
+id: obra/superpowers/executing-plans
+type: piece
+name: Executing Plans
+summary: Carry out a written plan step by step with checkpoints.
+aliases: [executing-plans]
+tags: [process]
+stacks: [any]
+phases: [code]
+triggers: []
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__executing-plans }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/executing-plans
+  license: MIT
+  sha256: "d111638ef2cf3e15431df8aaa13c7c77e55a9e9dbd52b42d39a5cc2c72e6b85c"

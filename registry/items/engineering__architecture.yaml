@@ -1,0 +1,19 @@
+id: engineering/architecture
+type: skill
+name: Architecture Decisions
+summary: Write or evaluate architecture decision records and system designs.
+aliases: [adr, architecture]
+tags: [architecture, design, adr]
+stacks: [any]
+phases: [architecture]
+triggers: [adr, trade-offs, design decision, system design]
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: engineering__architecture }
+source:
+  repo: anthropics/knowledge-work-plugins
+  commit: 0e0fcacddcc892eb92a1b7873ff9d68159c47571
+  path: engineering/skills/architecture
+  license: "Apache-2.0"
+  sha256: "7525ca0a066214ac7ed92e0eefeb18dfe866251a8aacbffb4fdadf19bd239c36"

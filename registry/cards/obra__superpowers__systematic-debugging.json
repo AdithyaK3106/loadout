@@ -1,0 +1,17 @@
+{
+  "id": "obra/superpowers/systematic-debugging",
+  "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+  "text": "Systematic debugging: for any bug, test failure, build/perf/integration problem or unexpected behavior, even if simple or urgent.\nIRON LAW: no fix proposals or fixes before root cause investigation. Finish each phase in order.\n1 Root cause: read errors and full stack traces. Reproduce reliably (if not, gather data, don't guess). Check recent changes, deps, config, env. Multi-component: first log data/env/state at every boundary, run once, locate the failing layer. Trace bad values back to their source.\n2 Pattern: find similar working code; read references completely; list every difference; note deps, config, assumptions.\n3 Hypothesis: write \"X is the cause because Y\". Test with the smallest change, one variable. If wrong, new hypothesis; don't stack fixes. If you don't understand, say so, research, ask.\n4 Fix: first a failing test/repro (use superpowers:test-driven-development). One root-cause fix, no extras or refactors. Verify test, other tests, issue (use superpowers:verification-before-completion).\nFix failed: STOP; under 3 tries, back to 1. After 3+, or each fix surfaces new problems elsewhere: question architecture, discuss with user before another fix.\nRed flags, return to 1: \"quick fix\", \"just try\", \"probably X\", skipping test; user says \"stop guessing\" or \"we're stuck?\".\nTruly environmental/external: document, add handling and logging.",
+  "made_at": "2026-11-25T12:50:03.424Z",
+  "verified": {
+    "at": "2026-11-25T12:51:21.711Z",
+    "card": {
+      "passed": 12,
+      "of": 12
+    },
+    "full": {
+      "passed": 12,
+      "of": 12
+    }
+  }
+}

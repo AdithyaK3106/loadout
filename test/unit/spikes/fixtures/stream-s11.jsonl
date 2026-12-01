@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","session_id":"s-test","model":"claude-haiku","tools":["mcp__probe__echo"],"mcp_servers":[{"name":"probe","status":"connected"}]}
+{"type":"assistant","session_id":"s-test","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"mcp__probe__echo","input":{"text":"ping-test1234"}}]}}
+{"type":"user","session_id":"s-test","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":[{"type":"text","text":"ping-test1234"}]}]}}
+{"type":"assistant","session_id":"s-test","message":{"role":"assistant","content":[{"type":"text","text":"ping-test1234"}]}}
+{"type":"result","subtype":"success","session_id":"s-test","is_error":false,"duration_ms":4200,"total_cost_usd":0.0123,"permission_denials":[],"result":"ping-test1234"}

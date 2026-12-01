@@ -1,0 +1,17 @@
+{
+  "id": "engineering/testing-strategy",
+  "commit": "0e0fcacddcc892eb92a1b7873ff9d68159c47571",
+  "text": "Testing Strategy: design test strategies and test plans balancing coverage, speed and maintenance.\n\nFollow the testing pyramid: many fast, focused unit tests; some integration tests; few slow, high-confidence E2E tests.\n\nBy component type:\n- API endpoints: unit (business logic), integration (HTTP layer), contract (consumers).\n- Data pipelines: input validation, transformation correctness, idempotency.\n- Frontend: component, interaction, visual regression, accessibility.\n- Infrastructure: smoke, chaos engineering, load.\n\nCover: business-critical paths, error handling, edge cases, security boundaries, data integrity.\nSkip: trivial getters/setters, framework code, one-off scripts.\n\nOutput a test plan containing:\n- What to test.\n- Test type for each area.\n- Coverage targets.\n- Example test cases.\n- Gaps in existing coverage.",
+  "made_at": "2026-11-25T12:43:50.719Z",
+  "verified": {
+    "at": "2026-11-25T12:45:08.038Z",
+    "card": {
+      "passed": 12,
+      "of": 12
+    },
+    "full": {
+      "passed": 8,
+      "of": 12
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "anthropics/skills/skill-creator",
+  "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+  "text": "SKILL CREATOR: create/improve skills, test, iterate. Find the user's stage; skip evals if they ask. Match jargon to user.\n1 Intent: what, when to trigger, output format, test cases? Mine conversation; user confirms. Ask edge cases/deps before test prompts.\n2 SKILL.md: name; description holds what + all when-to-use, slightly pushy. Body <500 lines, imperative, explain why; scripts/ references/ assets/. No malware/deceptive skills.\n3 Propose 2-3 realistic prompts, user OKs; save evals/evals.json.\n4 In <name>-workspace/iteration-N/<eval-name>/, same turn spawn with-skill AND baseline (new: none; existing: snapshot first). Write eval_metadata.json.\n5 Meanwhile draft assertions. Save tokens/duration to timing.json on each notification.\n6 Grade (agents/grader.md; grading.json: text, passed, evidence); python -m scripts.aggregate_benchmark; analyst pass; eval-viewer/generate_review.py (no display: --static). Human sees it BEFORE you judge or revise.\n7 Read feedback.json, kill viewer, generalize fixes, rerun all. Stop: user happy, feedback empty, or no progress.\n8 Offer description optimization: 20 trigger queries, user reviews, scripts.run_loop, apply best_description.\nKeep original name on updates. Package: scripts.package_skill. No /skill-test.",
+  "made_at": "2026-11-25T12:40:45.092Z",
+  "verified": {
+    "at": "2026-11-25T12:42:04.936Z",
+    "card": {
+      "passed": 11,
+      "of": 12
+    },
+    "full": {
+      "passed": 10,
+      "of": 12
+    }
+  }
+}

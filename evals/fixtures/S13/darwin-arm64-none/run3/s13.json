@@ -1,0 +1,47 @@
+{
+  "file": {
+    "steps": {
+      "missingIsUndefined": true,
+      "roundTrip": true,
+      "overwrite": true,
+      "empty": true,
+      "deleteThenUndefined": true,
+      "deleteIdempotent": true
+    },
+    "leakInErrors": false,
+    "fileMode": 384,
+    "homeMode": 448,
+    "tightened": true,
+    "warn": true
+  },
+  "libsecret": {
+    "status": "n/a (platform)"
+  },
+  "keychain": {
+    "status": "ran",
+    "steps": {
+      "missingIsUndefined": true,
+      "roundTrip": true,
+      "overwrite": true,
+      "empty": true,
+      "deleteThenUndefined": true,
+      "deleteIdempotent": true
+    },
+    "cleanedUp": true,
+    "maxMs": 44,
+    "failedAddExit": 1,
+    "failedAddSecurityLine": true,
+    "findNotFoundExit": 44,
+    "deleteNotFoundExit": 44
+  },
+  "dpapi": {
+    "status": "n/a (platform)"
+  },
+  "icacls": {
+    "status": "n/a (platform)"
+  },
+  "clm": {
+    "status": "n/a (platform)"
+  },
+  "shim": []
+}

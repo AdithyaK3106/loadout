@@ -1,0 +1,19 @@
+id: anthropics/skills/docx
+type: skill
+name: Word Documents
+summary: Create and edit Word .docx documents with tracked changes.
+aliases: [docx, word]
+tags: [docx, documents]
+stacks: [any]
+phases: [task]
+triggers: [word, docx, tracked changes]
+trust: official
+tier: dormant
+activation:
+  skill: { path: anthropics__skills__docx }
+source:
+  repo: anthropics/skills
+  commit: e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  path: skills/docx
+  license: "Apache-2.0"
+  sha256: "c0e8ed3fca205e52174cb227cfae1af99cf5fd88bc7a6ac45ee77b81261aa895"

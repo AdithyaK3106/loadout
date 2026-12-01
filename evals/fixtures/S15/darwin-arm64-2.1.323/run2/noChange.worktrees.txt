@@ -1,0 +1,4 @@
+worktree /private<SANDBOX>/project
+HEAD bef968e267079b4469b3903e77ab604504b4a9a9
+branch refs/heads/master
+

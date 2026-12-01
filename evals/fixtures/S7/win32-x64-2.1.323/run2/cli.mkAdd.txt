@@ -1,0 +1,1 @@
+{"command":"marketplace-add","outcome":"ok","marketplace":"lo-mk","message":"Successfully added marketplace: lo-mk (declared in user settings)"}

@@ -1,0 +1,17 @@
+{
+  "id": "anthropics/skills/pdf",
+  "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+  "text": "PDF work (any .pdf read or output)\n\nFilling a PDF form: read FORMS.md first and follow it.\nAdvanced features, pypdfium2, JavaScript (pdf-lib), troubleshooting: see REFERENCE.md.\n\nTools:\n- Merge, split, rotate, metadata, watermark (page.merge_page), encrypt (writer.encrypt(user, owner)): pypdf\n- Text (layout) and tables (extract_tables, pandas for export): pdfplumber\n- Create: reportlab (canvas, or Platypus SimpleDocTemplate)\n- CLI text: pdftotext [-layout] [-f N -l M]\n- CLI merge/split/rotate/decrypt: qpdf (--empty --pages a b -- out; --rotate=+90:1; --password=X --decrypt); pdftk if available\n- Extract images: pdfimages -j in.pdf prefix\n- OCR scanned PDFs: pdf2image convert_from_path, then pytesseract per page\n\nHard rule (ReportLab): NEVER use Unicode subscript/superscript characters (\u2080-\u2089, \u2070-\u2079); built-in fonts render them as black boxes.\n- In Paragraph, use <sub> and <super> tags.\n- For canvas text, adjust font size and position manually.",
+  "made_at": "2026-11-25T12:39:27.967Z",
+  "verified": {
+    "at": "2026-11-25T12:40:30.491Z",
+    "card": {
+      "passed": 11,
+      "of": 11
+    },
+    "full": {
+      "passed": 11,
+      "of": 11
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "branch": "worktree-agent-ab829034b2a230e92",
+      "committedByClaude": false,
+      "uncommitted": true,
+      "wtHead": "d193eb885b5a118124df89ec3d39d298297279b1",
+      "merged": true,
+      "code": 0
+    },
+    {
+      "branch": "worktree-agent-aaa017f73e2fa3cb0",
+      "committedByClaude": false,
+      "uncommitted": true,
+      "wtHead": "d193eb885b5a118124df89ec3d39d298297279b1",
+      "merged": false,
+      "code": 1
+    }
+  ],
+  "conflict": true,
+  "conflictStatus": "UU shared.txt\n",
+  "merged": {
+    "shared.txt": "74d899c5\n"
+  },
+  "finalList": "worktree C:/loadout-spike-tmp/loadout-spike-PmVW3a/project\nHEAD c0bce9f3f32f83aea21d91b731cd5051f2e70b1d\nbranch refs/heads/master\n\n"
+}

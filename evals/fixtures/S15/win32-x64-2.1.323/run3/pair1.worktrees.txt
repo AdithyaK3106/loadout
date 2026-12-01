@@ -1,0 +1,12 @@
+worktree C:/loadout-spike-tmp/loadout-spike-xDejRZ/project
+HEAD ea8207f9110132d2058972376e880ca4b949bd53
+branch refs/heads/master
+
+worktree C:/loadout-spike-tmp/loadout-spike-xDejRZ/project/.claude/worktrees/agent-aaf058f12382378d3
+HEAD ea8207f9110132d2058972376e880ca4b949bd53
+branch refs/heads/worktree-agent-aaf058f12382378d3
+
+worktree C:/loadout-spike-tmp/loadout-spike-xDejRZ/project/.claude/worktrees/agent-ab547f071aae45fd3
+HEAD ea8207f9110132d2058972376e880ca4b949bd53
+branch refs/heads/worktree-agent-ab547f071aae45fd3
+

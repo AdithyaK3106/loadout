@@ -1,0 +1,19 @@
+id: anthropics/skills/pdf
+type: skill
+name: PDF
+summary: Read, fill, merge, split and generate PDF files.
+aliases: [pdf]
+tags: [pdf, documents]
+stacks: [any]
+phases: [task, code]
+triggers: [pdf, form, merge, extract text]
+trust: official
+tier: dormant
+activation:
+  skill: { path: anthropics__skills__pdf }
+source:
+  repo: anthropics/skills
+  commit: e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  path: skills/pdf
+  license: "Apache-2.0"
+  sha256: "287d688d671732b6fd165a79e839190750abe6b76509234145f839354b6f97e1"

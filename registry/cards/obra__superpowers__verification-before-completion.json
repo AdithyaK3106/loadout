@@ -1,0 +1,17 @@
+{
+  "id": "obra/superpowers/verification-before-completion",
+  "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+  "text": "Verification Before Completion\nUse before claiming work is complete, fixed or passing, and before commit/PR.\n\nIRON LAW: No completion claims without fresh verification evidence. If you haven't run the verification command in this message, you cannot claim it passes. Letter and spirit both bind; no exceptions.\n\nGate, in order, before any status claim or satisfaction:\n1. Identify the command that proves the claim.\n2. Run it in full, fresh.\n3. Read all output; check exit code; count failures.\n4. Confirm output supports claim. If not, state actual status with evidence.\n5. Only then claim, with evidence.\n\nProof required:\n- Tests/linter: output with 0 failures/errors\n- Build: build command exit 0 (linter is not enough)\n- Bug fixed: original symptom retested, passes\n- Regression test: pass \u2192 revert fix \u2192 MUST fail \u2192 restore \u2192 pass\n- Agent done: check VCS diff and verify; never trust its report\n- Requirements: re-read plan, check each line, report gaps\n\nSTOP if:\n- saying \"should\", \"probably\", \"seems to\"\n- saying \"Done!\", \"Great!\" or implying success in any wording unverified\n- about to commit/push/PR unverified\n- relying on partial or old checks, confidence, or agent reports\n- thinking \"just this once\" or wanting to be finished\n\nApplies before commit, PR, task completion, next task, delegation.",
+  "made_at": "2026-11-25T12:34:20.278Z",
+  "verified": {
+    "at": "2026-11-25T12:35:45.027Z",
+    "card": {
+      "passed": 12,
+      "of": 12
+    },
+    "full": {
+      "passed": 8,
+      "of": 12
+    }
+  }
+}

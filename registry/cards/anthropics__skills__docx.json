@@ -1,0 +1,17 @@
+{
+  "id": "anthropics/skills/docx",
+  "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+  "text": "DOCX (.docx/.dotx). Script paths are relative to the skill dir. Read: pandoc -t markdown.\nCREATE: docx npm (preinstalled; install only if require fails).\n- Letter: size 12240x15840 (default A4). Landscape: portrait dims + orientation LANDSCAPE\n- Tables: DXA columnWidths AND cell width, summing to table width; shading CLEAR\n- Bullets via numbering config; no literal \u2022 or \\n. PageBreak inside Paragraph. ImageRun needs type\n- Style each heading level used in styles.default with font, before, after, keepNext. TOC: HeadingLevel or outlineLevel\n- Rules: paragraph border, not table. Dot leaders: PositionalTab\nVERIFY after writing: zip -d out.docx '*/' || true; scripts/office/soffice.py --headless --convert-to pdf; pdftoppm -jpeg -r 100; view images.\nEDIT: .doc: convert to docx first. Extract with python zipfile (never unzip; untrusted) -> scripts/merge_runs.py dir/ -> edit word/document.xml, no reformatting -> in dir: zip -XrDy ../out.docx . -> scripts/office/validate.py out.docx --original in.docx\nRedlines: w:ins/w:del with id, author, date; w:delText inside del; add validate --author NAME. Deleting a paragraph: also w:del first in pPr/rPr; check in XML.\nAccept all: scripts/accept_changes.py in out\nComments: scripts/comment.py, then add printed markers to document.xml or invisible.",
+  "made_at": "2026-11-25T12:36:04.906Z",
+  "verified": {
+    "at": "2026-11-25T12:37:22.472Z",
+    "card": {
+      "passed": 10,
+      "of": 11
+    },
+    "full": {
+      "passed": 10,
+      "of": 11
+    }
+  }
+}

@@ -1,0 +1,19 @@
+id: obra/superpowers/systematic-debugging
+type: skill
+name: Systematic Debugging
+summary: Find root cause of bugs and test failures before proposing fixes.
+aliases: [debugging, debug]
+tags: [debugging, bugs, testing]
+stacks: [any]
+phases: [bughunt, fix]
+triggers: [bug, failing test, error, crash, regression]
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__systematic-debugging }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/systematic-debugging
+  license: MIT
+  sha256: "0fe90fefc0f55a93fa53c16830a8d424b43a4b9827f12d00061524f00a7ed0f2"

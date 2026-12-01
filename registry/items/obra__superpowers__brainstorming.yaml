@@ -1,0 +1,19 @@
+id: obra/superpowers/brainstorming
+type: skill
+name: Brainstorming
+summary: Turn an idea into a design through questions before any code.
+aliases: [brainstorm]
+tags: [design, planning]
+stacks: [any]
+phases: [architecture, research]
+triggers: [idea, design, new feature, brainstorm]
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__brainstorming }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/brainstorming
+  license: MIT
+  sha256: "e65e9695a35f486e0e7ace237e044f75da6c813d718d4c4d16b8fd3ba50ce2bd"

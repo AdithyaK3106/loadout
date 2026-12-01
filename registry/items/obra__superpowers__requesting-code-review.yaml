@@ -1,0 +1,19 @@
+id: obra/superpowers/requesting-code-review
+type: piece
+name: Requesting Code Review
+summary: Review the work against the plan before moving on.
+aliases: [requesting-code-review]
+tags: [process]
+stacks: [any]
+phases: [bughunt]
+triggers: []
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__requesting-code-review }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/requesting-code-review
+  license: MIT
+  sha256: "dbb7747554ec347891367064e12d3f5d3e00c88a608e9c9b07fff47627798e79"

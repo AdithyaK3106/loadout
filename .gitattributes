@@ -1,0 +1,6 @@
+* text=auto eol=lf
+evals/fixtures/** -text
+*.png binary
+*.zst binary
+*.gz binary
+*.tar binary

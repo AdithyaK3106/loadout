@@ -1,0 +1,19 @@
+id: anthropics/skills/skill-creator
+type: skill
+name: Skill Creator
+summary: Create, test and improve new Claude skills.
+aliases: [skill-creator]
+tags: [skills, authoring]
+stacks: [any]
+phases: [task, code]
+triggers: [new skill, SKILL.md, create skill]
+trust: official
+tier: dormant
+activation:
+  skill: { path: anthropics__skills__skill-creator }
+source:
+  repo: anthropics/skills
+  commit: e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  path: skills/skill-creator
+  license: "Apache-2.0"
+  sha256: "9d18af466ae222877ad6bdec1ffd4b3706883c11ca1f0746add18fade0dc1171"

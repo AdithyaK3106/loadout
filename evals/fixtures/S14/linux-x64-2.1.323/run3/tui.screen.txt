@@ -1,0 +1,40 @@
+ ▐▛███▛█   Claude Code v2.1.323
+▝▜██████▀  Sonnet 5.5 · Claude API
+ ▝▝   ▝▝   <SANDBOX>/project
+
+⚠ Remote managed settings failed to load (authentication rejected (401)) · no remote policy applied · /status for
+  details
+
+● UserPromptSubmit operation blocked by hook:                                                                           
+  loadout spike
+
+  Original prompt: s14-7bababd8                                                                                       
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ s14-7bababd8                                                                                                          
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on                                                                                  ◐ medium · /effort
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

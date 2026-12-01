@@ -1,0 +1,22 @@
+{
+  "name": "loadout",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "embed": "bun run scripts/gen-embedded.ts",
+    "eval:routing": "bun run scripts/eval-routing.ts",
+    "test": "bun test",
+    "test:cov": "bun test --coverage",
+    "build": "bun run scripts/build.ts",
+    "spike": "bun run test/spikes/run.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
+}

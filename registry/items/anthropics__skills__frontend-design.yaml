@@ -1,0 +1,19 @@
+id: anthropics/skills/frontend-design
+type: skill
+name: Frontend Design
+summary: Distinctive, production-grade UI design and implementation guidance.
+aliases: [frontend, ui]
+tags: [frontend, design, css, react]
+stacks: [any]
+phases: [code, task]
+triggers: [ui, landing page, component, css, design]
+trust: official
+tier: dormant
+activation:
+  skill: { path: anthropics__skills__frontend-design }
+source:
+  repo: anthropics/skills
+  commit: e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  path: skills/frontend-design
+  license: "Apache-2.0"
+  sha256: "dd6ecf3317aa9d11a237f34f24fb371f6d8eea5da916ddb47befdb5f0fbd3470"

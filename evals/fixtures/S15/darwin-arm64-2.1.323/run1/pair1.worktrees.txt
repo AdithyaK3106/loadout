@@ -1,0 +1,12 @@
+worktree /private<SANDBOX>/project
+HEAD 4335ada99ed797e4323fdc18ebbeabf133ddcf41
+branch refs/heads/master
+
+worktree /private<SANDBOX>/project/.claude/worktrees/agent-a492fe23f02078b2f
+HEAD 4335ada99ed797e4323fdc18ebbeabf133ddcf41
+branch refs/heads/worktree-agent-a492fe23f02078b2f
+
+worktree /private<SANDBOX>/project/.claude/worktrees/agent-aebeb7bf2fc015f12
+HEAD 4335ada99ed797e4323fdc18ebbeabf133ddcf41
+branch refs/heads/worktree-agent-aebeb7bf2fc015f12
+

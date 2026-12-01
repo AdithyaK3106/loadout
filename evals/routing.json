@@ -1,0 +1,444 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "prompt": "Add a pytest test for the slugify function in utils.py",
+   "route": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "Write unit tests for the invoice calculator and aim for good coverage",
+   "route": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "Create a jest test suite for the cart reducer",
+   "route": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "Draft a test plan for the checkout flow including unit, integration and e2e tests",
+   "route": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "Use TDD to implement a function that parses ISO dates",
+   "route": true,
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ]
+  },
+  {
+   "prompt": "Let's do this test first: write the failing test, then the code, for a rate limiter",
+   "route": true,
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ]
+  },
+  {
+   "prompt": "Implement the password strength checker using red green refactor",
+   "route": true,
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ]
+  },
+  {
+   "prompt": "Our coverage dropped below 60 percent, write tests for the billing module",
+   "route": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "The login endpoint crashes with a 500 error when the email has a plus sign, find the root cause",
+   "route": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "A test is failing intermittently on CI, figure out why before changing anything",
+   "route": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "There is a regression in the search results after the last release, debug it",
+   "route": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "My script throws a KeyError on the second run, help me debug",
+   "route": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "The app crashes on startup with a segfault, investigate the bug",
+   "route": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "Why is this unit test failing now? It passed yesterday and nothing changed",
+   "route": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "I have an idea for a habit tracker app, help me turn it into a design",
+   "route": true,
+   "expect": [
+    "obra/superpowers/brainstorming"
+   ]
+  },
+  {
+   "prompt": "Brainstorm a new feature for notifications in our mobile app",
+   "route": true,
+   "expect": [
+    "obra/superpowers/brainstorming"
+   ]
+  },
+  {
+   "prompt": "Let's brainstorm how users should share documents with each other",
+   "route": true,
+   "expect": [
+    "obra/superpowers/brainstorming"
+   ]
+  },
+  {
+   "prompt": "Write an ADR comparing Kafka and SQS for our event bus",
+   "route": true,
+   "expect": [
+    "engineering/architecture"
+   ]
+  },
+  {
+   "prompt": "Evaluate the trade-offs between a monolith and microservices for our team of five and document the design decision",
+   "route": true,
+   "expect": [
+    "engineering/architecture"
+   ]
+  },
+  {
+   "prompt": "Do a system design for a URL shortener with 10 million daily users",
+   "route": true,
+   "expect": [
+    "engineering/architecture"
+   ]
+  },
+  {
+   "prompt": "Create a Word document with the quarterly report and keep tracked changes on",
+   "route": true,
+   "expect": [
+    "anthropics/skills/docx"
+   ]
+  },
+  {
+   "prompt": "Edit the contract.docx and add a clause with tracked changes",
+   "route": true,
+   "expect": [
+    "anthropics/skills/docx"
+   ]
+  },
+  {
+   "prompt": "Generate a .docx memo from these meeting notes",
+   "route": true,
+   "expect": [
+    "anthropics/skills/docx"
+   ]
+  },
+  {
+   "prompt": "Merge these three PDF files into one",
+   "route": true,
+   "expect": [
+    "anthropics/skills/pdf"
+   ]
+  },
+  {
+   "prompt": "Extract the text and tables from the attached invoice PDF",
+   "route": true,
+   "expect": [
+    "anthropics/skills/pdf"
+   ]
+  },
+  {
+   "prompt": "Fill in the fields of this PDF form with the data in data.json",
+   "route": true,
+   "expect": [
+    "anthropics/skills/pdf"
+   ]
+  },
+  {
+   "prompt": "Split report.pdf into one file per chapter",
+   "route": true,
+   "expect": [
+    "anthropics/skills/pdf"
+   ]
+  },
+  {
+   "prompt": "Design a landing page for our SaaS product with a distinctive look",
+   "route": true,
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ]
+  },
+  {
+   "prompt": "Build a pricing table component with CSS that does not look generic",
+   "route": true,
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ]
+  },
+  {
+   "prompt": "Make the dashboard UI more polished and production-grade",
+   "route": true,
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ]
+  },
+  {
+   "prompt": "Create a React component for a settings page with good visual design",
+   "route": true,
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ]
+  },
+  {
+   "prompt": "Create a new skill that formats commit messages",
+   "route": true,
+   "expect": [
+    "anthropics/skills/skill-creator"
+   ]
+  },
+  {
+   "prompt": "Help me write a SKILL.md for our deployment checklist",
+   "route": true,
+   "expect": [
+    "anthropics/skills/skill-creator"
+   ]
+  },
+  {
+   "prompt": "Improve my existing skill and test it against a few prompts",
+   "route": true,
+   "expect": [
+    "anthropics/skills/skill-creator"
+   ]
+  },
+  {
+   "prompt": "Review this diff for bugs before I merge",
+   "route": true,
+   "expect": [
+    "anthropics/code-reviewer"
+   ]
+  },
+  {
+   "prompt": "Do a code review of the changes in the last commit and report concrete bugs",
+   "route": true,
+   "expect": [
+    "anthropics/code-reviewer"
+   ]
+  },
+  {
+   "prompt": "Audit the diff on this branch and find bugs",
+   "route": true,
+   "expect": [
+    "anthropics/code-reviewer"
+   ]
+  },
+  {
+   "prompt": "Rename the variable x to count in main.py",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Translate the README into Spanish",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Convert the CSV file into JSON",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Refactor the loop in parse() to use a list comprehension",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Add a docstring to every public function in utils.py",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Update the copyright year in all the file headers",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Remove the unused imports from the project",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Explain what the main function in server.py does and write a summary",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Write a haiku about autumn and save it to poem.txt",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "Format the codebase with black and fix the lint errors",
+   "route": true,
+   "expect": []
+  },
+  {
+   "prompt": "thanks",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "ok",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "yes please",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "do it",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "looks good",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "great, thanks",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "what do you mean?",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "go ahead",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "continue",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "why?",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "can you say that again",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "nice",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "that works",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "no, the other one",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "and then?",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "ok sounds good to me",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "perfect",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "yes",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "hmm interesting",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "got it",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "cool thanks a lot",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "why did you choose that",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "are you sure about that",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "show me",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "what next",
+   "route": false,
+   "expect": []
+  },
+  {
+   "prompt": "sure",
+   "route": false,
+   "expect": []
+  }
+ ]
+}

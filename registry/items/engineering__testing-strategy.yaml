@@ -1,0 +1,19 @@
+id: engineering/testing-strategy
+type: skill
+name: Testing Strategy
+summary: Design test plans and write unit, integration and e2e tests.
+aliases: [pytest, jest, testing]
+tags: [testing, tests, coverage]
+stacks: [any]
+phases: [tests, code]
+triggers: [test, pytest, jest, coverage, unit test, test plan]
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: engineering__testing-strategy }
+source:
+  repo: anthropics/knowledge-work-plugins
+  commit: 0e0fcacddcc892eb92a1b7873ff9d68159c47571
+  path: engineering/skills/testing-strategy
+  license: "Apache-2.0"
+  sha256: "926d7e1e277bc7764c7664698ac6932bf11fb8b021d58268dcfb18de05a59788"

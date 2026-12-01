@@ -1,0 +1,26 @@
+id: oraios/serena
+type: mcp
+name: Serena
+summary: Language-server code lookup - find symbols, definitions, references and implementations.
+aliases: [serena, symbols]
+tags: [code-navigation, symbols, refactoring]
+stacks: [any]
+phases: [code, research, bughunt, fix, architecture]
+triggers: [symbol, references, "where is", definition, callers, "who calls", implementations]
+trust: vetted
+tier: dormant
+activation:
+  mcp:
+    delivery: proxy
+    transport: stdio
+    command: uvx
+    args: ["--from", "serena-agent==2.1.0", "serena", "start-mcp-server", "--context", "claude-code", "--project", "${project_dir}", "--agent-interface", "tools", "--enable-web-dashboard", "false", "--open-web-dashboard", "false"]
+    # write: its edit tools pass only after the user approves writes for the session
+    risk: write
+    # once per project: set the language from loadout's stack detection (Serena's own guess asks a question nobody can answer
+    # in a server, DOGFOOD #64) and cache the symbols on disk, so lookups do not start cold
+    prepare:
+      args: ["--from", "serena-agent==2.1.0", "serena", "project", "index", "--language", "${lsp}", "${project_dir}"]
+      unless: .serena/project.yml
+requires:
+  binaries: [uvx]

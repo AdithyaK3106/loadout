@@ -1,0 +1,278 @@
+{
+  "file": {
+    "steps": {
+      "missingIsUndefined": true,
+      "roundTrip": true,
+      "overwrite": true,
+      "empty": true,
+      "deleteThenUndefined": true,
+      "deleteIdempotent": true
+    },
+    "leakInErrors": false,
+    "fileMode": 384,
+    "homeMode": 448,
+    "tightened": true,
+    "warn": true
+  },
+  "libsecret": {
+    "status": "ran",
+    "steps": {
+      "missingIsUndefined": true,
+      "roundTrip": true,
+      "overwrite": true,
+      "empty": true,
+      "deleteThenUndefined": true,
+      "deleteIdempotent": true
+    },
+    "calls": 14,
+    "valueInArgv": 0,
+    "valueInEnv": 0,
+    "valueInCmdline": 0,
+    "cmdlineChecked": 3,
+    "cleanedUp": true,
+    "maxMs": 264
+  },
+  "shim": [
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "store",
+        "--label=loadout",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": true
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "store",
+        "--label=loadout",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": true
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "store",
+        "--label=loadout",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": true
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "clear",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "clear",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "clear",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    },
+    {
+      "argv": [
+        "lookup",
+        "service",
+        "loadout-spike-cabdb478",
+        "key",
+        "S13_KEY"
+      ],
+      "envKeys": [
+        "DBUS_SESSION_BUS_ADDRESS",
+        "HOME",
+        "LANG",
+        "PATH",
+        "PWD"
+      ],
+      "procCmdlineRead": false
+    }
+  ]
+}

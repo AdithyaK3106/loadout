@@ -1,0 +1,17 @@
+{
+  "id": "anthropics/skills/frontend-design",
+  "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+  "text": "Frontend design: distinctive, deliberate choices specific to this brief.\nThe brief's own visual direction always wins.\n1. Ground: if subject is unidentified, propose subject, audience, primary job; confirm with client. Use real content.\n2. Plan: 4\u20136 named hex colors; 1\u20132 typefaces (clearly distinct) with roles; layout in prose + ASCII wireframes, with alignment; principles.\n3. Review plan against brief BEFORE coding; revise generic parts, saying what and why.\n4. Build to plan; avoid CSS specificity clashes (section/element padding, margin).\n5. Critique while building; screenshot if possible; remove excess.\nRed flags on free axes: cream+serif+terracotta; near-black+acid accent; broadsheet hairlines; identical rounded shadowed cards, gradients; caps eyebrows; 'A \u00b7 B'; 'WORD \u2014 x'; tinted black; mono labels; '\u2192' on links; big-stat hero; one accented headline word; all-caps or needless labels; numbering non-sequences.\nHero: most characteristic thing of the subject. Deliberate fonts, type scale; lines <80 chars. Structure encodes information. Motion sparing; responds to actions or one orchestrated moment. One bold element.\nMust: mobile responsive, visible keyboard focus, reduced motion, accessible colors.\nCopy: user's terms, plain, active, sentence case; consistent action names; errors say what happened and fix, no apology; empty states invite action.",
+  "made_at": "2026-11-25T12:37:37.390Z",
+  "verified": {
+    "at": "2026-11-25T12:39:15.606Z",
+    "card": {
+      "passed": 11,
+      "of": 12
+    },
+    "full": {
+      "passed": 11,
+      "of": 12
+    }
+  }
+}

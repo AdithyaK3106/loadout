@@ -1,0 +1,23 @@
+id: modelcontextprotocol/memory
+type: mcp
+name: Memory
+summary: Per-project knowledge-graph memory kept across sessions - save and search facts, entities and relations.
+aliases: [memory, remember]
+tags: [memory, knowledge-graph, notes]
+stacks: [any]
+phases: [research, architecture, report, task]
+triggers: [remember, recall, "last time", "save this", "what did we", memory]
+trust: vetted
+tier: dormant
+activation:
+  mcp:
+    delivery: proxy
+    transport: stdio
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-memory@2.2.2"]
+    env:
+      MEMORY_FILE_PATH: "${project_data}/memory.jsonl" # one notebook per project, kept in loadout's data folder (DOGFOOD #64)
+    # read: its write tools change only its own notes file, never code (user decision, DOGFOOD #63)
+    risk: read
+requires:
+  binaries: [npx]

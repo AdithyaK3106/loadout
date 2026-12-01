@@ -1,0 +1,899 @@
+{
+ "note": "Task reverse-words only (code then tests), one run per cell, scout and phase subagents included in the loadout totals. A signal, not a measurement.",
+ "runs": [
+  {
+   "label": "sonnet, before brief files",
+   "date": "2026-11-22",
+   "model": "sonnet",
+   "summary": {
+    "baseline": {
+     "cost": 0.0397843,
+     "output": 698,
+     "main_model_output": 698,
+     "seconds": 7.572,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 0.17961257499999997,
+     "output": 5843,
+     "main_model_output": 5219,
+     "seconds": 54.814,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.0397843,
+     "ms": 7572,
+     "turns": 4,
+     "models": {
+      "claude-sonnet-5-5": {
+       "input": 8,
+       "output": 698,
+       "cacheRead": 63923,
+       "cacheCreation": 6599,
+       "costUsd": 0.0397843
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 0.17961257499999997,
+     "ms": 54814,
+     "turns": 10,
+     "models": {
+      "claude-sonnet-5-5": {
+       "input": 42,
+       "output": 5219,
+       "cacheRead": 315315,
+       "cacheCreation": 32322,
+       "costUsd": 0.17865799999999996
+      },
+      "claude-haiku-5-5": {
+       "input": 6,
+       "output": 624,
+       "cacheRead": 5935,
+       "cacheCreation": 4661,
+       "costUsd": 0.0009545749999999999
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus, before brief files",
+   "date": "2026-11-22",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.1003986,
+     "output": 1257,
+     "main_model_output": 1257,
+     "seconds": 13.473,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 0.281200075,
+     "output": 7069,
+     "main_model_output": 3051,
+     "seconds": 71.023,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.1003986,
+     "ms": 13473,
+     "turns": 6,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 10,
+       "output": 1257,
+       "cacheRead": 82533,
+       "cacheCreation": 7339,
+       "costUsd": 0.1003986
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 0.281200075,
+     "ms": 71023,
+     "turns": 12,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 22,
+       "output": 3051,
+       "cacheRead": 229366,
+       "cacheCreation": 11245,
+       "costUsd": 0.19694119999999998
+      },
+      "claude-haiku-5-5": {
+       "input": 6,
+       "output": 710,
+       "cacheRead": 7680,
+       "cacheCreation": 2999,
+       "costUsd": 0.0008072749999999999
+      },
+      "claude-sonnet-5-5": {
+       "input": 22,
+       "output": 3308,
+       "cacheRead": 140101,
+       "cacheCreation": 14527,
+       "costUsd": 0.08345160000000001
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus, with brief files",
+   "date": "2026-11-22",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.11467799999999999,
+     "output": 1634,
+     "main_model_output": 1634,
+     "seconds": 17.487,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 0.242888165,
+     "output": 5928,
+     "main_model_output": 2361,
+     "seconds": 59.164,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.11467799999999999,
+     "ms": 17487,
+     "turns": 7,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 12,
+       "output": 1634,
+       "cacheRead": 101390,
+       "cacheCreation": 7709,
+       "costUsd": 0.11467799999999999
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 0.242888165,
+     "ms": 59164,
+     "turns": 12,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 20,
+       "output": 2361,
+       "cacheRead": 197143,
+       "cacheCreation": 9632,
+       "costUsd": 0.1637846
+      },
+      "claude-haiku-5-5": {
+       "input": 6,
+       "output": 658,
+       "cacheRead": 7684,
+       "cacheCreation": 2953,
+       "costUsd": 0.000775565
+      },
+      "claude-sonnet-5-5": {
+       "input": 22,
+       "output": 2909,
+       "cacheRead": 138140,
+       "cacheCreation": 14152,
+       "costUsd": 0.07832800000000001
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "nemotron-3-ultra-550b main, free models (translator), run 3 of 3; main agent never launched the phases",
+   "date": "2026-11-22",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.656668,
+     "output": 1535,
+     "main_model_output": 1535,
+     "seconds": 59.123,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 1.7826891999999999,
+     "output": 3758,
+     "main_model_output": 3224,
+     "seconds": 108.434,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.656668,
+     "ms": 59123,
+     "turns": 13,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 156492,
+       "output": 1535,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 0.656668
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 1.7826891999999999,
+     "ms": 108434,
+     "turns": 28,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 429226,
+       "output": 3224,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 1.7813839999999999
+      },
+      "claude-haiku-5-5": {
+       "input": 10382,
+       "output": 534,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 0.0013051999999999998
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "nemotron-3-ultra-550b / ministral-14b / gemini-3.5-flash-lite via the translator, after the launch-clarity fix; phases ran",
+   "date": "2026-11-22",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.431636,
+     "output": 1144,
+     "main_model_output": 1144,
+     "seconds": 35.386,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 4.377886000000002,
+     "output": 9817,
+     "main_model_output": 6230,
+     "seconds": 344.598,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.431636,
+     "ms": 35386,
+     "turns": 9,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 102189,
+       "output": 1144,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 0.431636
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 4.377886000000002,
+     "ms": 344598,
+     "turns": 51,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 964621,
+       "output": 6230,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 3.983084
+      },
+      "claude-haiku-5-5": {
+       "input": 10250,
+       "output": 430,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 0.0012400000000000002
+      },
+      "claude-sonnet-5-5": {
+       "input": 180996,
+       "output": 3157,
+       "cacheRead": 0,
+       "cacheCreation": 0,
+       "costUsd": 0.39356199999999997
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus main, real Claude, after slice 35 (foreground inline launches, wait-not-poll)",
+   "date": "2026-11-23",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.11027580000000001,
+     "output": 1474,
+     "main_model_output": 1474,
+     "seconds": 16.123,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 0.26228026499999996,
+     "output": 5584,
+     "main_model_output": 2230,
+     "seconds": 68.834,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.11027580000000001,
+     "ms": 16123,
+     "turns": 7,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 12,
+       "output": 1474,
+       "cacheRead": 101339,
+       "cacheCreation": 7560,
+       "costUsd": 0.11027580000000001
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 0.26228026499999996,
+     "ms": 68834,
+     "turns": 12,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 20,
+       "output": 2230,
+       "cacheRead": 201162,
+       "cacheCreation": 10022,
+       "costUsd": 0.1650884
+      },
+      "claude-haiku-5-5": {
+       "input": 6,
+       "output": 765,
+       "cacheRead": 5949,
+       "cacheCreation": 4819,
+       "costUsd": 0.0010449650000000001
+      },
+      "claude-sonnet-5-5": {
+       "input": 24,
+       "output": 2589,
+       "cacheRead": 145539,
+       "cacheCreation": 22262,
+       "costUsd": 0.0961469
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus main, real Claude, textstats (3 phases after architecture), after slice 36: approval returns the first launch",
+   "date": "2026-11-23",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.1647102,
+     "output": 3551,
+     "main_model_output": 3551,
+     "seconds": 35.007,
+     "passed": 1,
+     "of": 1
+    },
+    "loadout": {
+     "cost": 0.38699965000000003,
+     "output": 14295,
+     "main_model_output": 3701,
+     "seconds": 122.636,
+     "passed": 1,
+     "of": 1
+    }
+   },
+   "cells": [
+    {
+     "task": "textstats",
+     "condition": "baseline",
+     "costUsd": 0.1647102,
+     "ms": 35007,
+     "turns": 5,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 10,
+       "output": 3551,
+       "cacheRead": 87411,
+       "cacheCreation": 9521,
+       "costUsd": 0.1647102
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "textstats",
+     "condition": "loadout",
+     "costUsd": 0.38699965000000003,
+     "ms": 122636,
+     "turns": 14,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 24,
+       "output": 3701,
+       "cacheRead": 260493,
+       "cacheCreation": 13607,
+       "costUsd": 0.2350706
+      },
+      "claude-haiku-5-5": {
+       "input": 20,
+       "output": 4751,
+       "cacheRead": 94145,
+       "cacheCreation": 23412,
+       "costUsd": 0.006245450000000001
+      },
+      "claude-sonnet-5-5": {
+       "input": 30,
+       "output": 5843,
+       "cacheRead": 199286,
+       "cacheCreation": 26906,
+       "costUsd": 0.14568359999999997
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus main, real Claude, reverse-words + textstats + inventory, after slice 39 (split gate, lo-phase-* agents, hook handover)",
+   "date": "2026-11-24",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.5670600000000001,
+     "output": 13526,
+     "main_model_output": 13526,
+     "seconds": 124.839,
+     "passed": 3,
+     "of": 3
+    },
+    "loadout": {
+     "cost": 0.94646059,
+     "output": 35958,
+     "main_model_output": 10290,
+     "seconds": 272.242,
+     "passed": 3,
+     "of": 3
+    }
+   },
+   "cells": [
+    {
+     "task": "reverse-words",
+     "condition": "baseline",
+     "costUsd": 0.10492320000000001,
+     "ms": 14343,
+     "turns": 6,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 10,
+       "output": 1427,
+       "cacheRead": 82676,
+       "cacheCreation": 7476,
+       "costUsd": 0.10492320000000001
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "textstats",
+     "condition": "baseline",
+     "costUsd": 0.1530496,
+     "ms": 31737,
+     "turns": 7,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 12,
+       "output": 3495,
+       "cacheRead": 108908,
+       "cacheCreation": 7665,
+       "costUsd": 0.1530496
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "inventory",
+     "condition": "baseline",
+     "costUsd": 0.30908720000000006,
+     "ms": 78759,
+     "turns": 9,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 16,
+       "output": 8604,
+       "cacheRead": 157156,
+       "cacheCreation": 13189,
+       "costUsd": 0.30908720000000006
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "reverse-words",
+     "condition": "loadout",
+     "costUsd": 0.13451199,
+     "ms": 24101,
+     "turns": 9,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 14,
+       "output": 1890,
+       "cacheRead": 138173,
+       "cacheCreation": 8505,
+       "costUsd": 0.1335306
+      },
+      "claude-haiku-5-5": {
+       "input": 6,
+       "output": 720,
+       "cacheRead": 5929,
+       "cacheCreation": 4492,
+       "costUsd": 0.0009813900000000002
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "textstats",
+     "condition": "loadout",
+     "costUsd": 0.40228252,
+     "ms": 124314,
+     "turns": 11,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 18,
+       "output": 3965,
+       "cacheRead": 200040,
+       "cacheCreation": 14865,
+       "costUsd": 0.23829999999999998
+      },
+      "claude-haiku-5-5": {
+       "input": 18,
+       "output": 4826,
+       "cacheRead": 45987,
+       "cacheCreation": 15106,
+       "costUsd": 0.00476292
+      },
+      "claude-sonnet-5-5": {
+       "input": 32,
+       "output": 7415,
+       "cacheRead": 164731,
+       "cacheCreation": 27413,
+       "costUsd": 0.1592196
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "inventory",
+     "condition": "loadout",
+     "costUsd": 0.40966608,
+     "ms": 123827,
+     "turns": 11,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 22,
+       "output": 4435,
+       "cacheRead": 251230,
+       "cacheCreation": 15683,
+       "costUsd": 0.264498
+      },
+      "claude-haiku-5-5": {
+       "input": 18,
+       "output": 5835,
+       "cacheRead": 53108,
+       "cacheCreation": 13712,
+       "costUsd": 0.00516438
+      },
+      "claude-sonnet-5-5": {
+       "input": 26,
+       "output": 6872,
+       "cacheRead": 123717,
+       "cacheCreation": 23544,
+       "costUsd": 0.14000369999999998
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus main, real Claude, textstats + inventory, slice 39 after Task 6 (report phase passes report_markdown, heredoc guard fix)",
+   "date": "2026-11-24",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.40306960000000003,
+     "output": 10408,
+     "main_model_output": 10408,
+     "seconds": 93.437,
+     "passed": 2,
+     "of": 2
+    },
+    "loadout": {
+     "cost": 0.5820393700000001,
+     "output": 19714,
+     "main_model_output": 7724,
+     "seconds": 150.035,
+     "passed": 2,
+     "of": 2
+    }
+   },
+   "cells": [
+    {
+     "task": "textstats",
+     "condition": "baseline",
+     "costUsd": 0.1722662,
+     "ms": 39596,
+     "turns": 6,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 8,
+       "output": 3944,
+       "cacheRead": 68771,
+       "cacheCreation": 9950,
+       "costUsd": 0.1722662
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "inventory",
+     "condition": "baseline",
+     "costUsd": 0.23080340000000002,
+     "ms": 53841,
+     "turns": 6,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 8,
+       "output": 6464,
+       "cacheRead": 75217,
+       "cacheCreation": 10806,
+       "costUsd": 0.23080340000000002
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "textstats",
+     "condition": "loadout",
+     "costUsd": 0.173446825,
+     "ms": 44396,
+     "turns": 6,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 8,
+       "output": 3977,
+       "cacheRead": 75445,
+       "cacheCreation": 9655,
+       "costUsd": 0.171901
+      },
+      "claude-haiku-5-5": {
+       "input": 6,
+       "output": 1581,
+       "cacheRead": 6035,
+       "cacheCreation": 5555,
+       "costUsd": 0.001545825
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "inventory",
+     "condition": "loadout",
+     "costUsd": 0.40859254500000003,
+     "ms": 105639,
+     "turns": 13,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 24,
+       "output": 3747,
+       "cacheRead": 284570,
+       "cacheCreation": 15080,
+       "costUsd": 0.25259
+      },
+      "claude-haiku-5-5": {
+       "input": 12,
+       "output": 3187,
+       "cacheRead": 19167,
+       "cacheCreation": 11743,
+       "costUsd": 0.0032542450000000002
+      },
+      "claude-sonnet-5-5": {
+       "input": 22,
+       "output": 7222,
+       "cacheRead": 95868,
+       "cacheCreation": 28359,
+       "costUsd": 0.1527483
+      }
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "label": "opus main, real Claude 2.1.331, textstats + inventory, after the dogfood cost work (skill cards, modes in briefs, first launch in the plan note, cheaper re-checks); 3 runs: baseline $0.44/$0.45/$0.47, loadout $0.59/$0.54/$0.59; cells are run 3",
+   "date": "2026-11-25",
+   "model": "opus",
+   "summary": {
+    "baseline": {
+     "cost": 0.47022200000000003,
+     "output": 12361,
+     "main_model_output": 12361,
+     "seconds": 113.986,
+     "passed": 2,
+     "of": 2
+    },
+    "loadout": {
+     "cost": 0.5879778,
+     "output": 25505,
+     "main_model_output": 4870,
+     "seconds": 198.869,
+     "passed": 2,
+     "of": 2
+    }
+   },
+   "cells": [
+    {
+     "task": "textstats",
+     "condition": "baseline",
+     "costUsd": 0.1989912,
+     "ms": 46882,
+     "turns": 9,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 10,
+       "output": 4675,
+       "cacheRead": 92576,
+       "cacheCreation": 10867,
+       "costUsd": 0.1989912
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "inventory",
+     "condition": "baseline",
+     "costUsd": 0.2712308,
+     "ms": 67104,
+     "turns": 7,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 10,
+       "output": 7686,
+       "cacheRead": 102914,
+       "cacheCreation": 12111,
+       "costUsd": 0.2712308
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "textstats",
+     "condition": "loadout",
+     "costUsd": 0.28673237,
+     "ms": 99702,
+     "turns": 9,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 16,
+       "output": 2786,
+       "cacheRead": 176950,
+       "cacheCreation": 12656,
+       "costUsd": 0.192422
+      },
+      "claude-haiku-5-5": {
+       "input": 16,
+       "output": 4319,
+       "cacheRead": 41142,
+       "cacheCreation": 10030,
+       "costUsd": 0.0038262699999999997
+      },
+      "claude-sonnet-5-5": {
+       "input": 24,
+       "output": 5067,
+       "cacheRead": 88486,
+       "cacheCreation": 12367,
+       "costUsd": 0.09048410000000001
+      }
+     },
+     "passed": true
+    },
+    {
+     "task": "inventory",
+     "condition": "loadout",
+     "costUsd": 0.3012454299999999,
+     "ms": 99167,
+     "turns": 9,
+     "models": {
+      "claude-opus-5-5": {
+       "input": 18,
+       "output": 2084,
+       "cacheRead": 201785,
+       "cacheCreation": 12171,
+       "costUsd": 0.179477
+      },
+      "claude-haiku-5-5": {
+       "input": 18,
+       "output": 4159,
+       "cacheRead": 53843,
+       "cacheCreation": 11220,
+       "costUsd": 0.004022230000000001
+      },
+      "claude-sonnet-5-5": {
+       "input": 24,
+       "output": 7090,
+       "cacheRead": 97757,
+       "cacheCreation": 14809,
+       "costUsd": 0.11774620000000001
+      }
+     },
+     "passed": true
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# local-only Claude Code settings
+.claude/settings.local.json
+# GSD / tool caches
+.planning/.cache/
+coverage/
+
+# Claude Code dev tooling (GSD, plugins, hooks) is installed locally, not shipped
+.claude/
+# secrets: Bun auto-loads these, never commit them
+.env
+.env.*
+# spike runs before they are recorded in evals/ledger.json
+evals/fixtures/.staging/
+# writeFileAtomic keeps the last good copy next to the file
+*.json.bak
+# half-copied merge folders (WR-03)
+evals/fixtures/**/*.new
+evals/fixtures/**/*.old
+.superpowers/
+.serena/
+.herdr/roster.env
+.herdr/wt-*
+.herdr/repomap.txt
+.herdr/archive.md
+.herdr/workers.tsv
+.herdr/task.state

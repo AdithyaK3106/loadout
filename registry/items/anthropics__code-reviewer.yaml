@@ -1,0 +1,19 @@
+id: anthropics/code-reviewer
+type: agent
+name: Code reviewer
+summary: Reviews the files or diff you name (it cannot run git) and reports high-confidence bugs.
+aliases: [reviewer]
+tags: [review, quality]
+stacks: [any]
+phases: [bughunt, report]
+triggers: [review, code review, find bugs, audit diff]
+trust: vetted
+tier: dormant
+activation:
+  agent: { path: anthropics__code-reviewer.md }
+source:
+  repo: anthropics/claude-plugins-official
+  commit: 0fbfda5a91f4adc311daca25acc99132f40f0b6e
+  path: plugins/feature-dev/agents/code-reviewer.md
+  license: "Apache-2.0"
+  sha256: "a7df173bf77a00da5584c6401a1061524fdbe477b6fef5dd496d4c7a9113c78c"

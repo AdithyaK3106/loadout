@@ -1,0 +1,17 @@
+{
+  "id": "obra/superpowers/test-driven-development",
+  "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+  "text": "TDD: use for features, bug fixes, refactors, behavior changes. Skipping needs human partner's permission (e.g. throwaway prototypes, generated code, config).\nIRON LAW: no production code without a failing test first. Code written first: delete it; don't keep, adapt or look at it. Reimplement from tests.\nCycle, in order:\n1. RED: one minimal test, one behavior, clear name, real code (mocks only if unavoidable).\n2. Run it (mandatory): must fail, not error, with expected message because feature is missing. Passes: fix test. Errors: fix, rerun.\n3. GREEN: simplest code to pass. No extra features or unrelated refactoring.\n4. Run (mandatory): passes, others pass, no errors/warnings. Fails: fix code, not test. Fix other failures now.\n5. REFACTOR only when green; no new behavior; stay green. Repeat.\nBefore done: run the project's whole test suite even if task named one file; report every failure by name, even ones you didn't cause. Cover every new function, edge cases, errors.\nWriting/changing tests: read writing-good-tests.md. Name the production change that would fail it; never assert on mock behavior; no test-only code in production; know side effects before mocking.\nBugs: reproduce with failing test first.\nSTOP, delete, restart if: test after code, test passes at once, can't explain failure, \"just this once\"/\"already manually tested\".\nStuck on how to test: write wished-for API, assert first, ask partner.",
+  "made_at": "2026-11-25T12:57:08.976Z",
+  "verified": {
+    "at": "2026-11-25T12:58:34.926Z",
+    "card": {
+      "passed": 11,
+      "of": 12
+    },
+    "full": {
+      "passed": 10,
+      "of": 12
+    }
+  }
+}

@@ -1,0 +1,4 @@
+worktree C:/loadout-spike-tmp/loadout-spike-PmVW3a/project
+HEAD c0bce9f3f32f83aea21d91b731cd5051f2e70b1d
+branch refs/heads/master
+

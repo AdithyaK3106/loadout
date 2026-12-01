@@ -1,0 +1,28 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "allow",
+    "updatedInput": {
+      "questions": [
+        {
+          "question": "S6 pick s6-8808bd18",
+          "header": "S6",
+          "options": [
+            {
+              "label": "alpha",
+              "description": "first"
+            },
+            {
+              "label": "beta",
+              "description": "second"
+            }
+          ],
+          "multiSelect": false
+        }
+      ],
+      "answers": {
+        "S6 pick s6-8808bd18": "alpha"
+      }
+    }
+  }
+}

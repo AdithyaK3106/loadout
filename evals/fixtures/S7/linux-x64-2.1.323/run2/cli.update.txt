@@ -1,0 +1,1 @@
+{"command":"update","outcome":"ok","plugin":"lo-test@lo-mk","pluginId":"lo-test@lo-mk","scope":"user","message":"Plugin \"lo-test\" updated from 0.0.1 to 0.0.2 for scope user. Restart to apply changes.","updateOutcome":"updated","oldVersion":"0.0.1","newVersion":"0.0.2"}

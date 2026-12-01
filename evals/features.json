@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "minClaudeCode": "2.1.323",
+  "minClaudeCodeEvidence": "Oldest version tested (D-14). Ledger entries S1 (mcp_tool_hooks) and S9 (agent_hooks), the two required features, are go at claudeCode 2.1.323; S1 on linux, darwin and win32, S9 osIndependent from linux. No older version was run. Any changelog date is a note only.",
+  "features": {
+    "mcp_tool_hooks": {
+      "required": true,
+      "fallback": "command-hook shim + IPC (ARCH 4.7), deferred to v3",
+      "evidence": [
+        "S1"
+      ],
+      "fallbackEvidence": [],
+      "tested": {
+        "claudeCode": [
+          "2.1.323"
+        ],
+        "os": [
+          "linux",
+          "darwin",
+          "win32"
+        ]
+      },
+      "note": "",
+      "fallbackProven": false
+    },
+    "agent_hooks": {
+      "required": true,
+      "fallback": "prompt hook with last_assistant_message, or fixed gate only (ARCH 12.3)",
+      "evidence": [
+        "S9"
+      ],
+      "fallbackEvidence": [],
+      "tested": {
+        "claudeCode": [
+          "2.1.323"
+        ],
+        "os": [
+          "linux",
+          "darwin",
+          "win32"
+        ]
+      },
+      "note": "S9 is osIndependent (D-02): Linux go applies to all OSes.",
+      "fallbackProven": false
+    },
+    "skills_watch": {
+      "required": false,
+      "fallback": "copy the skill plus Read SKILL.md instructions (ARCH 12.3)",
+      "evidence": [
+        "S2"
+      ],
+      "fallbackEvidence": [
+        "S2:copy"
+      ],
+      "tested": {
+        "claudeCode": [
+          "2.1.323"
+        ],
+        "os": [
+          "linux",
+          "darwin",
+          "win32"
+        ]
+      },
+      "note": "S2 copy arm (go on all three OSes) proves the fallback.",
+      "fallbackProven": true
+    },
+    "agents_watch": {
+      "required": false,
+      "fallback": "general-purpose agent with inline instructions and proxy MCP (ARCH 12.3)",
+      "evidence": [
+        "S3"
+      ],
+      "fallbackEvidence": [
+        "S8:continueFallback"
+      ],
+      "tested": {
+        "claudeCode": [
+          "2.1.323"
+        ],
+        "os": [
+          "linux",
+          "darwin",
+          "win32"
+        ]
+      },
+      "note": "S8 (folder created at SessionStart) is no-go on all three OSes; its continueFallback arm is go on all three, which is the fallback proof.",
+      "fallbackProven": true
+    },
+    "subagent_effort": {
+      "required": false,
+      "fallback": "bake model and effort into the generated agent file (ARCH 12.3)",
+      "evidence": [
+        "S3"
+      ],
+      "fallbackEvidence": [],
+      "tested": {
+        "claudeCode": [
+          "2.1.323"
+        ],
+        "os": [
+          "linux",
+          "darwin",
+          "win32"
+        ]
+      },
+      "note": "S3 is osIndependent.",
+      "fallbackProven": false
+    },
+    "subagent_isolation": {
+      "required": false,
+      "fallback": "run phases one after another only (ARCH 12.3)",
+      "evidence": [
+        "S3",
+        "S15"
+      ],
+      "fallbackEvidence": [],
+      "tested": {
+        "claudeCode": [
+          "2.1.323"
+        ],
+        "os": [
+          "linux",
+          "darwin",
+          "win32"
+        ]
+      },
+      "note": "S15 worktree behaviour is go on all three OSes.",
+      "fallbackProven": false
+    },
+    "mcp_list_changed": {
+      "required": false,
+      "fallback": "gateway restart or re-register",
+      "evidence": [],
+      "fallbackEvidence": [],
+      "tested": {
+        "claudeCode": [],
+        "os": []
+      },
+      "note": "no spike; milestone B tests with the gateway",
+      "fallbackProven": false
+    },
+    "hook_once": {
+      "required": false,
+      "fallback": "not needed",
+      "evidence": [],
+      "fallbackEvidence": [],
+      "tested": {
+        "claudeCode": [],
+        "os": []
+      },
+      "note": "`once` honored only in skill frontmatter per hooks docs; no spike",
+      "fallbackProven": false
+    }
+  }
+}

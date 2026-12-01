@@ -1,0 +1,17 @@
+{
+  "id": "engineering/architecture",
+  "commit": "0e0fcacddcc892eb92a1b7873ff9d68159c47571",
+  "text": "Architecture: create or evaluate an Architecture Decision Record (ADR). Use for choosing between technologies, documenting a design decision, reviewing a design proposal, or designing a component from requirements.\n\nModes: create ADR; evaluate design; system design (see system-design skill for requirements, scalability, trade-off frameworks).\n\nDo:\n- State constraints upfront (deadline, load, etc.).\n- Name explicit options; even if leaning one way, give balanced alternatives.\n- Include non-functional requirements: latency, cost, team expertise, maintenance burden.\n- If a knowledge base is connected: search prior ADRs, design docs, context.\n- If a project tracker is connected: link epics/tickets, create implementation tasks.\n\nADR format, in order:\n# ADR-[number]: [Title]\nStatus: Proposed | Accepted | Deprecated | Superseded\nDate:\nDeciders: (who signs off)\n## Context (situation, forces)\n## Decision (proposed change)\n## Options Considered\nPer option (A, B, ...): table of Dimension/Assessment for Complexity (Low/Med/High), Cost, Scalability, Team familiarity; then Pros, Cons.\n## Trade-off Analysis (key trade-offs, clear reasoning)\n## Consequences (what gets easier, harder, needs revisiting)\n## Action Items (numbered checkboxes: implementation, follow-ups)",
+  "made_at": "2026-11-25T12:42:17.550Z",
+  "verified": {
+    "at": "2026-11-25T12:43:39.723Z",
+    "card": {
+      "passed": 12,
+      "of": 12
+    },
+    "full": {
+      "passed": 9,
+      "of": 12
+    }
+  }
+}

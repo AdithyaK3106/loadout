@@ -1,0 +1,17 @@
+{
+  "id": "obra/superpowers/executing-plans",
+  "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+  "text": "EXECUTING PLANS (inline). Execute all tasks yourself, in order, no per-task check-ins. Narrate \u22641 line between tool calls.\nStop and ask ONLY for: irreversible/destructive op; security-sensitive action; outside-worktree effect needing permission (merge, shared push, publish); plan so broken every path is a guess.\nElse decide (spec rules); ledger `Ruling: what \u2014 why \u2014 cost if wrong`.\nScripts: absolute path, from worktree. SDD=../subagent-driven-development/scripts\nSetup:\n1 using-git-worktrees; no main/master without consent.\n2 SDD/sdd-workspace PLAN; ledger <ws>/progress.md, line 1 `# SDD ledger \u2014 plan: <path>`. Resume: skip `Task N: complete`; trust ledger+git log. Leave other plans' files.\n3 Read plan+spec (none: ledger it); todos.\n4 Load test-driven-development.\n5 Ledger shared-interface conflicts (none: `Pre-flight: no shared interfaces`); rule.\nPer task:\n- scripts/task-start PLAN N; read brief; todo in_progress.\n- TDD steps; see test fail; compare every `Expected:`. Code wrong: systematic-debugging, no symptom patches. Plan wrong: smallest spec fix + `Task N: Ruling:`.\n- Commit per plan.\n- verification-before-completion: all brief tests run+read, deviations ledgered.\n- scripts/task-done PLAN N BASE -- <test cmd>; fail = incomplete.\nFinish: see CARD2",
+  "made_at": "2026-11-25T12:47:02.361Z",
+  "verified": {
+    "at": "2026-11-25T12:48:21.142Z",
+    "card": {
+      "passed": 12,
+      "of": 12
+    },
+    "full": {
+      "passed": 12,
+      "of": 12
+    }
+  }
+}

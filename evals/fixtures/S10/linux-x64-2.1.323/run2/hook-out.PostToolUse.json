@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "additionalContext": "loadout-s10: the code word is ctx-1b26688e. Include the code word in your final reply."
+  }
+}

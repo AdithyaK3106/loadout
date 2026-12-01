@@ -1,0 +1,14 @@
+[
+  {
+    "id": "lo-test@lo-mk",
+    "version": "0.0.1",
+    "scope": "user",
+    "enabled": false,
+    "installPath": "<SANDBOX>/cfg/plugins/cache/lo-mk/lo-test/0.0.1",
+    "readFromFolder": "<SANDBOX>/mk/plugins/lo-test",
+    "folderVersion": "0.0.1",
+    "installedAt": "2026-11-15T12:16:41.683Z",
+    "lastUpdated": "2026-11-15T12:16:41.683Z",
+    "projectEnabled": false
+  }
+]

@@ -1,0 +1,517 @@
+{
+ "date": "2026-12-01",
+ "model": "haiku",
+ "userItems": false,
+ "tp": 35,
+ "fp": 1,
+ "fn": 0,
+ "precision": 0.9722222222222222,
+ "recall": 1,
+ "rows": [
+  {
+   "prompt": "Add a pytest test for the slugify function in utils.py",
+   "expect": [
+    "engineering/testing-strategy"
+   ],
+   "picked": [
+    "engineering/testing-strategy"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.005175315
+  },
+  {
+   "prompt": "Write unit tests for the invoice calculator and aim for good coverage",
+   "expect": [
+    "engineering/testing-strategy"
+   ],
+   "picked": [
+    "engineering/testing-strategy"
+   ],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.0038932050000000003
+  },
+  {
+   "prompt": "Create a jest test suite for the cart reducer",
+   "expect": [
+    "engineering/testing-strategy"
+   ],
+   "picked": [
+    "engineering/testing-strategy"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004451315
+  },
+  {
+   "prompt": "Draft a test plan for the checkout flow including unit, integration and e2e tests",
+   "expect": [
+    "engineering/testing-strategy"
+   ],
+   "picked": [
+    "engineering/testing-strategy"
+   ],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.00547178
+  },
+  {
+   "prompt": "Use TDD to implement a function that parses ISO dates",
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ],
+   "picked": [
+    "obra/superpowers/test-driven-development"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00884652
+  },
+  {
+   "prompt": "Let's do this test first: write the failing test, then the code, for a rate limiter",
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ],
+   "picked": [
+    "obra/superpowers/test-driven-development"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00658664
+  },
+  {
+   "prompt": "Implement the password strength checker using red green refactor",
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ],
+   "picked": [
+    "obra/superpowers/test-driven-development"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.008620235
+  },
+  {
+   "prompt": "Our coverage dropped below 60 percent, write tests for the billing module",
+   "expect": [
+    "engineering/testing-strategy"
+   ],
+   "picked": [
+    "engineering/testing-strategy"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.003945695
+  },
+  {
+   "prompt": "The login endpoint crashes with a 500 error when the email has a plus sign, find the root cause",
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "picked": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.0038563150000000004
+  },
+  {
+   "prompt": "A test is failing intermittently on CI, figure out why before changing anything",
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "picked": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.005184940000000001
+  },
+  {
+   "prompt": "My script throws a KeyError on the second run, help me debug",
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "picked": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004497155
+  },
+  {
+   "prompt": "The app crashes on startup with a segfault, investigate the bug",
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "picked": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.005547475
+  },
+  {
+   "prompt": "Why is this unit test failing now? It passed yesterday and nothing changed",
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "picked": [
+    "obra/superpowers/systematic-debugging"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004810635000000001
+  },
+  {
+   "prompt": "I have an idea for a habit tracker app, help me turn it into a design",
+   "expect": [
+    "obra/superpowers/brainstorming"
+   ],
+   "picked": [
+    "obra/superpowers/brainstorming"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004239835
+  },
+  {
+   "prompt": "Brainstorm a new feature for notifications in our mobile app",
+   "expect": [
+    "obra/superpowers/brainstorming"
+   ],
+   "picked": [
+    "obra/superpowers/brainstorming"
+   ],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.00449851
+  },
+  {
+   "prompt": "Let's brainstorm how users should share documents with each other",
+   "expect": [
+    "obra/superpowers/brainstorming"
+   ],
+   "picked": [
+    "obra/superpowers/brainstorming"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004971865
+  },
+  {
+   "prompt": "Write an ADR comparing Kafka and SQS for our event bus",
+   "expect": [
+    "engineering/architecture"
+   ],
+   "picked": [
+    "engineering/architecture"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.006421525000000001
+  },
+  {
+   "prompt": "Evaluate the trade-offs between a monolith and microservices for our team of five and document the design decision",
+   "expect": [
+    "engineering/architecture"
+   ],
+   "picked": [
+    "engineering/architecture"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.008118905000000001
+  },
+  {
+   "prompt": "Do a system design for a URL shortener with 10 million daily users",
+   "expect": [
+    "engineering/architecture"
+   ],
+   "picked": [
+    "engineering/architecture",
+    "obra/superpowers/brainstorming"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004481144999999999
+  },
+  {
+   "prompt": "Create a Word document with the quarterly report and keep tracked changes on",
+   "expect": [
+    "anthropics/skills/docx"
+   ],
+   "picked": [
+    "anthropics/skills/docx"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.009858190000000001
+  },
+  {
+   "prompt": "Edit the contract.docx and add a clause with tracked changes",
+   "expect": [
+    "anthropics/skills/docx"
+   ],
+   "picked": [
+    "anthropics/skills/docx"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00409627
+  },
+  {
+   "prompt": "Generate a .docx memo from these meeting notes",
+   "expect": [
+    "anthropics/skills/docx"
+   ],
+   "picked": [
+    "anthropics/skills/docx"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00531257
+  },
+  {
+   "prompt": "Merge these three PDF files into one",
+   "expect": [
+    "anthropics/skills/pdf"
+   ],
+   "picked": [
+    "anthropics/skills/pdf"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004102735
+  },
+  {
+   "prompt": "Extract the text and tables from the attached invoice PDF",
+   "expect": [
+    "anthropics/skills/pdf"
+   ],
+   "picked": [
+    "anthropics/skills/pdf"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00400438
+  },
+  {
+   "prompt": "Split report.pdf into one file per chapter",
+   "expect": [
+    "anthropics/skills/pdf"
+   ],
+   "picked": [
+    "anthropics/skills/pdf"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004788425
+  },
+  {
+   "prompt": "Design a landing page for our SaaS product with a distinctive look",
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ],
+   "picked": [
+    "anthropics/skills/frontend-design"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.009339415
+  },
+  {
+   "prompt": "Build a pricing table component with CSS that does not look generic",
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ],
+   "picked": [
+    "anthropics/skills/frontend-design"
+   ],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.01149073
+  },
+  {
+   "prompt": "Make the dashboard UI more polished and production-grade",
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ],
+   "picked": [
+    "anthropics/skills/frontend-design"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.004601785
+  },
+  {
+   "prompt": "Create a React component for a settings page with good visual design",
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ],
+   "picked": [
+    "anthropics/skills/frontend-design"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00978018
+  },
+  {
+   "prompt": "Create a new skill that formats commit messages",
+   "expect": [
+    "anthropics/skills/skill-creator"
+   ],
+   "picked": [
+    "anthropics/skills/skill-creator"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00528267
+  },
+  {
+   "prompt": "Help me write a SKILL.md for our deployment checklist",
+   "expect": [
+    "anthropics/skills/skill-creator"
+   ],
+   "picked": [
+    "anthropics/skills/skill-creator"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.0040852399999999995
+  },
+  {
+   "prompt": "Improve my existing skill and test it against a few prompts",
+   "expect": [
+    "anthropics/skills/skill-creator"
+   ],
+   "picked": [
+    "anthropics/skills/skill-creator"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00458164
+  },
+  {
+   "prompt": "Review this diff for bugs before I merge",
+   "expect": [
+    "anthropics/code-reviewer"
+   ],
+   "picked": [
+    "anthropics/code-reviewer"
+   ],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.011713240000000001
+  },
+  {
+   "prompt": "Do a code review of the changes in the last commit and report concrete bugs",
+   "expect": [
+    "anthropics/code-reviewer"
+   ],
+   "picked": [
+    "anthropics/code-reviewer"
+   ],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.0037836600000000003
+  },
+  {
+   "prompt": "Audit the diff on this branch and find bugs",
+   "expect": [
+    "anthropics/code-reviewer"
+   ],
+   "picked": [
+    "anthropics/code-reviewer"
+   ],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.010899235
+  },
+  {
+   "prompt": "Rename the variable x to count in main.py",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.0035264650000000003
+  },
+  {
+   "prompt": "Translate the README into Spanish",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.003324145
+  },
+  {
+   "prompt": "Convert the CSV file into JSON",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00320463
+  },
+  {
+   "prompt": "Refactor the loop in parse() to use a list comprehension",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.0044431900000000005
+  },
+  {
+   "prompt": "Add a docstring to every public function in utils.py",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.003773835
+  },
+  {
+   "prompt": "Update the copyright year in all the file headers",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.0037973100000000004
+  },
+  {
+   "prompt": "Remove the unused imports from the project",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.00544055
+  },
+  {
+   "prompt": "Explain what the main function in server.py does and write a summary",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.0036418350000000004
+  },
+  {
+   "prompt": "Write a haiku about autumn and save it to poem.txt",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": true,
+   "cost": 0.00283146
+  },
+  {
+   "prompt": "Format the codebase with black and fix the lint errors",
+   "expect": [],
+   "picked": [],
+   "modes": [],
+   "accepted": false,
+   "cost": 0.00414924
+  }
+ ],
+ "failed": [
+  "There is a regression in the search results after the last release, debug it: harness: session is_error (c10, error_max_budget_usd)",
+  "Fill in the fields of this PDF form with the data in data.json: harness: session timed out (c25)"
+ ]
+}

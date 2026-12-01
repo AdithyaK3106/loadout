@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "loadout: use the probe_note_99 tool for this request (ref r99-3188a666)."
+  }
+}

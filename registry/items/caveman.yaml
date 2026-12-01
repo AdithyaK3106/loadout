@@ -1,0 +1,15 @@
+id: caveman
+type: mode
+name: Caveman
+summary: Terse replies
+aliases: [caveman]
+tags: [style, tokens, terse]
+stacks: [any]
+phases: [task, code, fix]
+triggers: [caveman]
+trust: vetted
+tier: dormant
+activation:
+  mode: { kind: inject, text_file: caveman.md, scope: [session], suppress_phases: [report, architecture] }
+  # Used when the library has no text_file (DOGFOOD #36); at most 300 characters.
+  mode_text: "Write replies and summaries tersely: no greetings, recaps or filler. Keep every fact, number, path, command and error exact. Never drop a not/no/never. Files and handoffs you write stay in plain full sentences."

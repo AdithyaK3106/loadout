@@ -1,0 +1,58 @@
+{
+  "file": {
+    "steps": {
+      "missingIsUndefined": true,
+      "roundTrip": true,
+      "overwrite": true,
+      "empty": true,
+      "deleteThenUndefined": true,
+      "deleteIdempotent": true
+    },
+    "leakInErrors": false,
+    "fileMode": 384,
+    "homeMode": 448,
+    "tightened": true,
+    "warn": true
+  },
+  "libsecret": {
+    "status": "n/a (platform)"
+  },
+  "keychain": {
+    "status": "n/a (platform)"
+  },
+  "dpapi": {
+    "status": "ran",
+    "steps": {
+      "missingIsUndefined": true,
+      "roundTrip": false,
+      "overwrite": false,
+      "empty": false,
+      "deleteThenUndefined": true,
+      "deleteIdempotent": true
+    },
+    "cleanedUp": true,
+    "maxMs": 20072,
+    "errors": [
+      "roundTrip: LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 20000 ms (keyring locked or waiting for a prompt?)",
+      "overwrite: LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 20000 ms (keyring locked or waiting for a prompt?)",
+      "empty: LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 20000 ms (keyring locked or waiting for a prompt?)"
+    ],
+    "rawProbe": "exit null, stdout 0 chars, stderr: LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 20000 ms (keyring locked or waiting for a prompt?)",
+    "bisect": {
+      "stdinRead": "exit 0, 202 ms, stdout 3 , stderr ",
+      "noStdin": "exit 0, 171 ms, stdout ok , stderr ",
+      "protectedData": "exit null, 15113 ms, stdout , stderr LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 15000 ms (keyring locked or waiting for a prompt?)",
+      "secureString": "exit null, 15080 ms, stdout , stderr LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 15000 ms (keyring locked or waiting for a prompt?)"
+    }
+  },
+  "icacls": {
+    "status": "ran",
+    "listing": "<FILE> <HOST>\\<USER>:(F)\n\nSuccessfully processed 1 files; Failed processing 0 files"
+  },
+  "clm": {
+    "languageMode": "FullLanguage",
+    "ok": false,
+    "err": "LO-505 SECRETS_BACKEND_ERROR: powershell.exe timed out after 5000 ms (keyring locked or waiting for a prompt?)"
+  },
+  "shim": []
+}

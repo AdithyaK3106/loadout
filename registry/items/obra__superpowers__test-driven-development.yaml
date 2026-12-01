@@ -1,0 +1,19 @@
+id: obra/superpowers/test-driven-development
+type: piece
+name: Test-Driven Development
+summary: Write the failing test first, then the minimal code to pass it.
+aliases: [tdd]
+tags: [testing, process]
+stacks: [any]
+phases: [code, tests, fix]
+triggers: [tdd, test first, red green]
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__test-driven-development }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/test-driven-development
+  license: MIT
+  sha256: f06be63c97e69bd29ea2b974a9f6166a2d3ac98abaa270ce620929c239493d3e

@@ -1,0 +1,15 @@
+id: ponytail
+type: mode
+name: Ponytail
+summary: Write the least code that solves the task.
+aliases: [ponytail]
+tags: [minimal, simplicity, yagni]
+stacks: [any]
+phases: [task, code, fix]
+triggers: [ponytail]
+trust: vetted
+tier: dormant
+activation:
+  mode: { kind: inject, text_file: ponytail.md, scope: [session] }
+  # Used when the library has no text_file (DOGFOOD #36); at most 300 characters.
+  mode_text: "Write the least code that fully solves the goal: reuse what the codebase has, then the standard library; no new options, abstractions or dependencies nobody asked for. Fix root causes once in shared code. Finish every caller and test the change touches."

@@ -1,0 +1,19 @@
+id: obra/superpowers/writing-plans
+type: piece
+name: Writing Plans
+summary: Turn a spec into a step-by-step implementation plan.
+aliases: [writing-plans]
+tags: [process]
+stacks: [any]
+phases: [architecture, task]
+triggers: []
+trust: vetted
+tier: dormant
+activation:
+  skill: { path: obra__superpowers__writing-plans }
+source:
+  repo: obra/superpowers
+  commit: 22f0b463e7a5e579904dd6211a520321035526f7
+  path: skills/writing-plans
+  license: MIT
+  sha256: "582990a1d937e2af76b2b193e8433b1000d29faa92166ff913f2ea24995dd966"
