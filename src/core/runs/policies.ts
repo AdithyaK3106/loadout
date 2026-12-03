@@ -1,4 +1,4 @@
-import type { PhaseKind } from "../types";
+import { PHASE_KINDS, type PhaseKind } from "../types";
 
 export interface Policy { model: "opus" | "sonnet" | "haiku"; effort: "low" | "medium" | "high"; readOnly: boolean; handoff: { file: string | null; sections: string[] } }
 
@@ -16,5 +16,5 @@ export const POLICIES: Record<PhaseKind, Policy> = {
 };
 
 // One installed slim agent per phase kind (assets/agents/lo-phase-<kind>.md).
-export const PHASE_AGENT_KINDS = ["code", "tests", "bughunt", "fix", "report", "research", "mechanical", "architecture", "task"] as const;
+export const PHASE_AGENT_KINDS = PHASE_KINDS;
 export const phaseAgentName = (kind: string) => `lo-phase-${kind}`;

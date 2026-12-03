@@ -371,6 +371,14 @@ describe("treeHash", () => {
     expect(await treeHash(t.skill)).not.toBe(a);
   });
 
+  test("a marker-named file below the root counts (only the root marker is ignored)", async () => {
+    const t = setup();
+    const a = await treeHash(t.skill);
+    fs.mkdirSync(path.join(t.skill, "sub"));
+    fs.writeFileSync(path.join(t.skill, "sub", MARKER), "{}");
+    expect(await treeHash(t.skill)).not.toBe(a);
+  });
+
   test("an added link changes the hash (WR-07)", async () => {
     const t = setup();
     const a = await treeHash(t.skill);

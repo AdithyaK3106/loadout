@@ -1,3 +1,4 @@
+import { libKey } from "../types";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, readdir, realpath, rm, stat } from "node:fs/promises";
@@ -20,22 +21,22 @@ const OWN = /^(load|loadout-.*|lo-.*|synced)$/;
 
 export const skillKey = (s: Pick<LocalSkill, "name" | "scope" | "project">) => (s.scope === "user" ? `skill:user:${s.name}` : `skill:project:${resolve(s.project!)}:${s.name}`);
 
-async function scanDir(dir: string, scope: LocalSkill["scope"], project?: string): Promise<LocalSkill[]> {
+async function scanDir(dir: string, scope: LocalSkill["scope"], describe: boolean, project?: string): Promise<LocalSkill[]> {
   const out: LocalSkill[] = [];
   for (const name of (await readdir(dir).catch(() => [] as string[])).sort()) {
     if (OWN.test(name) || name.startsWith(".")) continue;
     const at = join(dir, name);
     // stat follows a link: npx tools link a skill folder in from elsewhere.
     if (!(await stat(join(at, "SKILL.md")).then((x) => x.isFile(), () => false))) continue;
-    out.push({ name, dir: at, description: await skillDescription(join(at, "SKILL.md")), scope, ...(project ? { project } : {}) });
+    out.push({ name, dir: at, description: describe ? await skillDescription(join(at, "SKILL.md")) : "", scope, ...(project ? { project } : {}) });
   }
   return out;
 }
 
-export async function listLocalSkills(claude: string, project?: string): Promise<LocalSkill[]> {
+export async function listLocalSkills(claude: string, project?: string, describe = true): Promise<LocalSkill[]> {
   const mine = resolve(claude, "skills");
   const theirs = project ? resolve(project, ".claude", "skills") : undefined;
-  return [...(await scanDir(mine, "user")), ...(theirs && theirs !== mine ? await scanDir(theirs, "project", resolve(project!)) : [])];
+  return [...(await scanDir(mine, "user", describe)), ...(theirs && theirs !== mine ? await scanDir(theirs, "project", describe, resolve(project!)) : [])];
 }
 
 export function localId(s: LocalSkill): string {
@@ -60,7 +61,7 @@ export function inProject(id: string, dir: string): boolean {
 export async function adoptSkill(p: Paths, os: Os, s: LocalSkill, now = new Date()): Promise<{ key: string; id: string }> {
   const key = skillKey(s);
   const id = localId(s);
-  const lib = id.replaceAll("/", "__");
+  const lib = libKey(id);
   const file = s.scope === "project" ? join(s.project!, ".claude", "settings.local.json") : undefined;
   const settingsPath = file ?? join(p.claude, "settings.json");
   const settings = await readSettingsFile(settingsPath); // before anything is copied

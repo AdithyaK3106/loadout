@@ -1,3 +1,4 @@
+import { libKey } from "../types";
 import { existsSync } from "node:fs";
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, relative, isAbsolute } from "node:path";
@@ -46,16 +47,17 @@ export async function readSettingsFile(file: string): Promise<Record<string, unk
 }
 
 // Writes one entry, or removes it when `value` is undefined. No .bak beside it: in a project that copy is not gitignored,
-// and `loadout add` keeps its own backup in the data folder.
+// and `loadout ai add` keeps its own backup in the data folder.
 export async function setEntry(file: string, field: Switch["field"], key: string, value: unknown): Promise<void> {
   if (value === undefined && !existsSync(file)) return; // a project that has gone is not recreated
+  await mkdir(dirname(file), { recursive: true });
+  // shortcut: no lock (it would leave a lock folder in the user's project); read right before the write to keep the race window small.
   const settings = await readSettingsFile(file);
   const map = { ...(settings[field] as Record<string, unknown> | undefined) };
   if (value === undefined) delete map[key];
   else map[key] = value;
   const next: Record<string, unknown> = { ...settings, [field]: map };
   if (!Object.keys(map).length) delete next[field];
-  await mkdir(dirname(file), { recursive: true });
   await writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
 }
 
@@ -95,7 +97,7 @@ async function enabledMap(claude: string, project?: string): Promise<Record<stri
 export const enabledPluginNames = async (claude: string, project?: string) =>
   Object.entries(await enabledMap(claude, project)).filter(([k, v]) => v === true && PLUGIN_KEY.test(k)).map(([k]) => k.split("@")[0]!);
 
-export async function listPlugins({ claude }: Paths, project?: string): Promise<PluginInfo[]> {
+export async function listPlugins({ claude }: Paths, project?: string, describe = true): Promise<PluginInfo[]> {
   const enabledPlugins = await enabledMap(claude, project);
   const settings = { enabledPlugins };
   const installed = (await readJsonWithBak<{ plugins?: Record<string, { scope?: string; installPath?: string }[]> }>(join(claude, "plugins", "installed_plugins.json")).catch(() => undefined))?.value?.plugins ?? {};
@@ -109,18 +111,18 @@ export async function listPlugins({ claude }: Paths, project?: string): Promise<
     try {
       const root = await realpath(join(claude, "plugins"));
       installPath = rec?.installPath ? await realpath(rec.installPath) : undefined;
-      if (installPath && inside(root, installPath)) await scan(installPath, skills, extras);
+      if (installPath && inside(root, installPath)) await scan(installPath, skills, extras, describe);
       else installPath = undefined;
     } catch {}
     out.push({ key, enabled: enabled === true, installPath, skills, extras });
   }
-  return [...out, ...(await listSynced(claude, enabledPlugins)), ...(await listSyncedSkills(claude))];
+  return [...out, ...(await listSynced(claude, enabledPlugins, describe)), ...(await listSyncedSkills(claude, describe))];
 }
 
 // DOGFOOD #49: standalone skills synced from claude.ai (<claude>/skills/synced/<account>/<skill>, shown as `anthropic-skills:<skill>`).
 // Each one is its own one-skill entry, so the user migrates only the ones they want; only claude.ai or /skills can switch one off.
 export const SYNCED_SKILLS = "anthropic-skills";
-async function listSyncedSkills(claude: string): Promise<PluginInfo[]> {
+async function listSyncedSkills(claude: string, describe: boolean): Promise<PluginInfo[]> {
   const out: PluginInfo[] = [];
   const root = await realpath(join(claude, "skills", "synced")).catch(() => undefined);
   if (!root) return out;
@@ -132,16 +134,16 @@ async function listSyncedSkills(claude: string): Promise<PluginInfo[]> {
       if (!PLUGIN_KEY.test(key) || out.some((o) => o.key === key)) continue;
       const dir = await realpath(join(root, acct.name, String(sk.name))).catch(() => undefined);
       if (!dir || !inside(root, dir) || !(await lstat(join(dir, "SKILL.md")).then((x) => x.isFile(), () => false))) continue;
-      out.push({ key, enabled: true, installPath: dir, skills: [{ name: String(sk.name), dir, description: await skillDescription(join(dir, "SKILL.md")) }], extras: [], synced: true });
+      out.push({ key, enabled: true, installPath: dir, skills: [{ name: String(sk.name), dir, description: describe ? await skillDescription(join(dir, "SKILL.md")) : "" }], extras: [], synced: true });
     }
   }
   return out;
 }
 
-async function scan(installPath: string, skills: PluginSkill[], extras: string[]): Promise<void> {
+async function scan(installPath: string, skills: PluginSkill[], extras: string[], describe: boolean): Promise<void> {
   for (const e of await readdir(join(installPath, "skills"), { withFileTypes: true }).catch(() => [])) {
     const dir = join(installPath, "skills", e.name);
-    if (e.isDirectory() && (await lstat(join(dir, "SKILL.md")).then((s) => s.isFile(), () => false))) skills.push({ name: e.name, dir, description: await skillDescription(join(dir, "SKILL.md")) });
+    if (e.isDirectory() && (await lstat(join(dir, "SKILL.md")).then((s) => s.isFile(), () => false))) skills.push({ name: e.name, dir, description: describe ? await skillDescription(join(dir, "SKILL.md")) : "" });
   }
   for (const x of ["commands", "agents", "hooks", ".mcp.json"]) if (await lstat(join(installPath, x)).then(() => true, () => false)) extras.push(x.replace(/^\./, ""));
   // A manifest can declare the same things inline.
@@ -152,7 +154,7 @@ async function scan(installPath: string, skills: PluginSkill[], extras: string[]
 
 // Plugins synced from the user's claude.ai account: <claude>/plugins/synced/<account>/manifest.json lists them (name, marketplaceName).
 // `/plugin` switches one off locally as enabledPlugins["<name>@synced"] = false, leaving the account manifest unchanged (DOGFOOD #56).
-async function listSynced(claude: string, enabledPlugins: Record<string, unknown>): Promise<PluginInfo[]> {
+async function listSynced(claude: string, enabledPlugins: Record<string, unknown>, describe: boolean): Promise<PluginInfo[]> {
   const out: PluginInfo[] = [];
   const base = join(claude, "plugins", "synced");
   const root = await realpath(base).catch(() => undefined);
@@ -166,7 +168,7 @@ async function listSynced(claude: string, enabledPlugins: Record<string, unknown
       const dir = await realpath(join(root, acct.name, String(pl.name))).catch(() => undefined);
       if (!dir || !inside(root, dir)) continue;
       const info: PluginInfo = { key, enabled: pl.installationPreference !== "disabled" && enabledPlugins[`${String(pl.name)}@synced`] !== false, installPath: dir, skills: [], extras: [], synced: true };
-      await scan(dir, info.skills, info.extras);
+      await scan(dir, info.skills, info.extras, describe);
       out.push(info);
     }
   }
@@ -193,8 +195,17 @@ export async function copySkill(src: string, dst: string): Promise<void> {
   try {
     await cp(src, tmp, { recursive: true, verbatimSymlinks: true });
     await check(tmp); // what was copied, not what was there a moment ago
-    await rm(dst, { recursive: true, force: true });
-    await rename(tmp, dst);
+    // The old copy is moved aside, not deleted first: a crash or failed rename never loses both.
+    const old = `${dst}.old-${process.pid}`;
+    await rm(old, { recursive: true, force: true });
+    const moved = await rename(dst, old).then(() => true, () => false);
+    try {
+      await rename(tmp, dst);
+    } catch (e) {
+      if (moved) await rename(old, dst).catch(() => {});
+      throw e;
+    }
+    await rm(old, { recursive: true, force: true }).catch(() => {});
   } catch (e) {
     await rm(tmp, { recursive: true, force: true }).catch(() => {});
     throw e;
@@ -213,7 +224,7 @@ export const idOf = (key: string, skill: string) => {
 };
 const ITEM_ID = /^(plugin|local)\/[a-z0-9-]+\/[a-z0-9-]+$/;
 
-// off: a plugin the user already switched off may be taken too (`loadout add`); it stays off when undone.
+// off: a plugin the user already switched off may be taken too (`loadout ai add`); it stays off when undone.
 export async function checkMigratable(p: Paths, key: string, o: { force?: boolean; off?: boolean } = {}): Promise<{ info: PluginInfo; ids: { id: string; lib: string; skill: PluginSkill }[] }> {
   if (!PLUGIN_KEY.test(key)) throw new LoadoutError("LO-101", `not a plugin key (name@marketplace): ${key.slice(0, 80)}`);
   const info = (await listPlugins(p)).find((x) => x.key === key);
@@ -268,7 +279,7 @@ export async function migratePlugin(p: Paths, os: Os, key: string, o: { force?: 
     rec[key] = { previous: info.synced ? "synced" : true, switch: sw, items, at: now.toISOString() };
     await mkdir(join(p.home, "state"), { recursive: true });
     await writeJsonAtomic(stateFile(p.home), rec);
-    for (const id of items) await setTrust(p.home, id, true); // the user asked for these, so they need no separate `loadout trust`
+    for (const id of items) await setTrust(p.home, id, true); // the user asked for these, so they need no separate trust step
     try {
       await setEntry(settingsPath, sw.field, sw.key, sw.field === "skillOverrides" ? "off" : false);
     } catch (e) {
@@ -295,11 +306,15 @@ export async function restorePlugin(p: Paths, os: Os, key: string): Promise<{ pl
   const ids = r.items.filter((i) => ITEM_ID.test(i)); // the record is data on disk: only well-formed ids are acted on
   // Switch it back on first: a failure later leaves the original working.
   const legacy = !r.switch;
+  // The record is data on disk: it may only switch back one of the two fields, in the user's settings or a project's settings.local.json.
+  const sw = r.switch;
+  if (sw && (!["enabledPlugins", "skillOverrides"].includes(sw.field) || (sw.file !== undefined && !(typeof sw.file === "string" && isAbsolute(sw.file) && /[\\/]\.claude[\\/]settings\.local\.json$/.test(sw.file)))))
+    throw new LoadoutError("LO-101", `the undo record for ${key} is not one loadout wrote: nothing was changed`);
   if (r.switch) await setEntry(r.switch.file ?? join(p.claude, "settings.json"), r.switch.field, r.switch.key, r.switch.before);
   else if (r.previous !== "synced") await setEntry(join(p.claude, "settings.json"), "enabledPlugins", key, r.previous);
   await forgetItems({ home: p.home, claude: p.claude, sessionId: "", pid: process.pid }, ids).catch(() => {}); // links to what is about to go
   for (const id of ids) {
-    const lib = id.replaceAll("/", "__");
+    const lib = libKey(id);
     await rm(join(userItemsDir(p.home), `${lib}.yaml`), { force: true });
     await rm(join(p.home, "library", lib), { recursive: true, force: true });
     await rm(cardDir(p.home, id), { recursive: true, force: true });

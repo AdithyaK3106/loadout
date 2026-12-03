@@ -18,6 +18,14 @@ describe("readTarGz", () => {
   test("symlink and hard link are refused", () => {
     for (const type of ["2", "1"]) expect(() => readTarGz(makeTarGz([{ name: "r/a", type, link: "/etc/passwd" }]))).toThrow(/link/);
   });
+  test("C2: unselected links and odd entries are skipped, selected ones still throw", () => {
+    const tar = makeTarGz([{ name: "r/docs/l", type: "2", link: "x" }, { name: "r/a/f", body: "x" }]);
+    expect(names(readTarGz(tar, { select: (p) => p.startsWith("a/") }))).toEqual(["a/f"]);
+    expect(() => readTarGz(tar)).toThrow(/link/);
+  });
+  test("C7: .loadout-link.json is refused", () => {
+    expect(() => readTarGz(makeTarGz([{ name: "r/a/.loadout-link.json", body: "{}" }]))).toThrow(/reserved/);
+  });
   test("absolute and .. paths are refused", () => {
     expect(() => readTarGz(makeTarGz([{ name: "r/../../evil", body: "x" }]))).toThrow(/path/);
     expect(() => readTarGz(makeTarGz([{ name: "/abs/evil", body: "x" }]))).toThrow(/path/);

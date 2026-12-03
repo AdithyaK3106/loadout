@@ -15,3 +15,9 @@ test("DOGFOOD #64: placeholders expand per project; a prepare that needs an unkn
   expect(m.prepare?.args).toEqual(["--language", "typescript"]);
   expect(expandMcp({ ...base, args: [], env: {}, prepare: { args: ["--language", "${lsp}"], unless: ".s" } }, { ...vars, lsp: undefined }).prepare).toBeUndefined();
 });
+
+test("A10: prepare.unless is expanded too, and skipped when it needs an unknown language", () => {
+  const m = { ...base, args: [], env: {}, prepare: { args: ["x"], unless: ".cache/${lsp}" } };
+  expect(expandMcp(m, { project_dir: "/p", project_data: "/d", lsp: "python" }).prepare?.unless).toBe(".cache/python");
+  expect(expandMcp(m, { project_dir: "/p", project_data: "/d" }).prepare).toBeUndefined();
+});

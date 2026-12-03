@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, mkdir, writeFile, copyFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile, copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadSession, saveSession, sessionFile } from "../../../src/core/state/session";
+import { tmpDir } from "../../helpers/tmp";
 
 const mk = async () => {
-  const home = await mkdtemp(join(tmpdir(), "lo-sess-"));
+  const home = tmpDir("lo-sess-");
   await mkdir(join(home, "state", "sessions"), { recursive: true });
   return home;
 };
@@ -73,4 +73,23 @@ test("L-3: vocab and cron_prompts are capped at 500 on save", async () => {
   expect(r.vocab).toHaveLength(500);
   expect(r.vocab[499]).toBe("v699");
   expect(r.cron_prompts).toHaveLength(500);
+});
+
+test("A4: file and .bak both corrupt gives a blank state, not a throw", async () => {
+  const home = await mk();
+  const f = sessionFile(home, "sess-1234");
+  await writeFile(f, "{nope");
+  await writeFile(`${f}.bak`, "{nope");
+  expect(await loadSession(home, "sess-1234", "/proj", 1)).toMatchObject({ session_id: "sess-1234", active: { skills: [] } });
+});
+
+test("loadSession: only LO-502 returns blank; other read errors propagate", async () => {
+  const home = await mk();
+  const f = sessionFile(home, "sess-1234");
+  await writeFile(f, "{bad"); await writeFile(`${f}.bak`, "{bad");
+  expect((await loadSession(home, "sess-1234", "/p", 1)).session_id).toBe("sess-1234");
+  // a directory in place of the file: EISDIR is not corruption
+  const h2 = await mk();
+  await mkdir(sessionFile(h2, "sess-1234"));
+  await expect(loadSession(h2, "sess-1234", "/p", 1)).rejects.not.toMatchObject({ code: "LO-502" });
 });

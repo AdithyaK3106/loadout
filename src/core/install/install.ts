@@ -1,8 +1,8 @@
 import { PHASE_AGENT_KINDS, phaseAgentName } from "../runs/policies";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, cp, mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { lstat, chmod, cp, mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { LoadoutError } from "../../platform/errors";
 import { readJsonWithBak, writeFileAtomic, writeJsonAtomic } from "../../platform/fsx";
 import { type Os, realOs, resolvePaths } from "../../platform/paths";
@@ -12,12 +12,18 @@ import { pidAlive } from "../../platform/proc";
 import { migratedKeys, restorePlugin } from "../plugins/migrate";
 import { newHookToken, rotateHookToken } from "../config";
 import { loadRegistry, userItemsDir } from "../registry/load";
-import { writeRegistryFiles } from "../registry/lock";
+import { hashSource, itemSource, writeRegistryFiles } from "../registry/lock";
+import { memoGet, syncItem } from "../library/fetch";
+import { migrateLibraryKeys } from "../library/migrate";
+import { inside } from "../runs/gates";
 import { commandSkills } from "./commands";
 import { EMBEDDED } from "./embedded.generated";
 import { ALLOW_TOOLS, checkShape, commandLine, mergeHooks, removeHooks } from "./hooks";
 import { registryDirFor } from "../registry/dirs";
 
+const KEEP_BACKUPS = 5;
+// Stable line in every skill we write, so a leftover file is still recognised as ours when the manifest is gone.
+const GENERATED_MARK = "<!-- loadout:generated -->\n";
 export const MIN_CLAUDE = "2.1.323";
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -65,6 +71,28 @@ export async function ensureAssets(os: Os, home: string, repo: string = REPO, co
 // without it `claude mcp add-json` registers the server in ~/.claude.json while hooks and agents go to CLAUDE_CONFIG_DIR (found by e2e slice 17).
 export const claudeRunner = (os: Os): Run => (args) =>
   runToEnd(os.env.LOADOUT_CLAUDE_BIN || "claude", args, { os, env: os.env.CLAUDE_CONFIG_DIR ? { CLAUDE_CONFIG_DIR: os.env.CLAUDE_CONFIG_DIR } : {} });
+
+// True when `b` is `a` or lies below it.
+export const within = (a: string, b: string) => inside(resolve(a), resolve(b));
+
+// items/ is replaced, not merged, so an item dropped upstream stops being routable.
+export async function copyRegistry(src: string, home: string): Promise<void> {
+  const from = resolve(src, "registry");
+  const to = resolve(home, "registry");
+  if (within(to, from)) throw new Error(`refusing to copy the registry onto itself: ${from} is inside ${to} (nothing was changed)`);
+  // Copy beside, then swap, so a failed copy leaves the old folder in place.
+  for (const f of ["items", "cards"]) {
+    if (f === "cards" && !existsSync(join(from, f))) {
+      await rm(join(to, f), { recursive: true, force: true });
+      continue;
+    }
+    await rm(join(to, `${f}.new`), { recursive: true, force: true });
+    await cp(join(from, f), join(to, `${f}.new`), { recursive: true });
+    await rm(join(to, f), { recursive: true, force: true });
+    await rename(join(to, `${f}.new`), join(to, f));
+  }
+  await cp(join(from, "lexicon.yaml"), join(to, "lexicon.yaml"));
+}
 
 // A compiled binary runs itself; a dev run goes through bun and the repo's main.ts.
 export function gatewayCommand(): { command: string; args: string[] } {
@@ -143,6 +171,8 @@ export async function install(o: InstallOpts = {}): Promise<string[]> {
       await mkdir(dirname(b), { recursive: true });
       await cp(settingsFile(claude), b);
       manifest.backups.push(b);
+      // The first backup is the user's only pre-loadout settings.json: it stays, and only the ones in between are pruned.
+      for (const old of manifest.backups.splice(1, Math.max(0, manifest.backups.length - 1 - KEEP_BACKUPS))) await rm(dirname(old), { recursive: true, force: true }).catch(() => {});
     }
   }
 
@@ -150,15 +180,12 @@ export async function install(o: InstallOpts = {}): Promise<string[]> {
   const src = dry ? assetSource(os) : await ensureAssets(os, home);
   const g0 = o.gateway ?? gatewayCommand();
   const cmdLine = commandLine([g0.command, ...g0.args.filter((a) => a !== "gateway")], os.platform);
-  say(`${prefix}write the slash commands /load, /loadout-status, /loadout-why, /loadout-doctor, /loadout-off, /loadout-on, /loadout-pin`);
+  say(`${prefix}write the slash commands /loadout-status, /loadout-why, /loadout-on, /loadout-off and the loadout-setup skill`);
   say(`${prefix}copy the registry from ${join(src, "registry")} to ${join(home, "registry")}`);
   const agentNames = ["loadout-scout", ...PHASE_AGENT_KINDS.map(phaseAgentName)];
   say(`${prefix}write ${agentNames.length} agent files in ${join(claude, "agents")}`);
   if (!dry) {
-    // items/ is replaced, not merged, so an item dropped upstream stops being routable.
-    await rm(join(home, "registry", "items"), { recursive: true, force: true });
-    await rm(join(home, "registry", "cards"), { recursive: true, force: true });
-    for (const f of ["items", "lexicon.yaml", "cards"]) if (f !== "cards" || existsSync(join(src, "registry", f))) await cp(join(src, "registry", f), join(home, "registry", f), { recursive: true });
+    await copyRegistry(src, home);
     await mkdir(join(claude, "agents"), { recursive: true });
     await mkdir(join(claude, "skills"), { recursive: true });
     for (const n of agentNames) {
@@ -167,18 +194,44 @@ export async function install(o: InstallOpts = {}): Promise<string[]> {
       await writeFile(dst, text);
       note({ kind: "file", path: dst, sha256: sha(text) });
     }
-    for (const k of commandSkills(cmdLine)) {
+    // The setup skill is the generated file, pointed at this binary.
+    const setup = (await readFile(join(src, "assets", "skills", "loadout-setup", "SKILL.md"), "utf8")).replace(/\r\n/g, "\n").replace(/\bloadout ai\b/g, () => `${cmdLine} ai`);
+    for (const k of [...commandSkills(cmdLine), { name: "loadout-setup", text: setup }]) {
       const f = join(claude, "skills", k.name, "SKILL.md");
-      // A skill of the user's own with this name (e.g. "load") is never overwritten; every loadout command text names loadout.
-      const mine = await readFile(f, "utf8").then((t) => t.includes("loadout"), () => true);
+      // A skill of the user's own with this name (e.g. "load") is never overwritten: only a file we wrote (its hash is in the manifest) is replaced.
+      const wrote = prev?.changes.find((c) => c.kind === "file" && c.path === f) as { sha256: string } | undefined;
+      // Ours: the hash in the manifest, or (manifest lost) our marker line or the exact text we generate now. A user's skill that only mentions loadout is kept.
+      const mine = await readFile(f).then((t) => sha(t) === wrote?.sha256 || t.toString("utf8").includes(GENERATED_MARK) || t.toString("utf8") === k.text, () => true);
       if (!mine) { say(`kept ${f}: a skill of yours has that name, so /${k.name} is not installed`); continue; }
       await mkdir(dirname(f), { recursive: true });
-      await writeFile(f, k.text);
-      note({ kind: "file", path: f, sha256: sha(k.text) });
+      const text = k.text + GENERATED_MARK;
+      await writeFile(f, text);
+      note({ kind: "file", path: f, sha256: sha(text) });
+    }
+    // Commands an earlier version installed and this one does not ship go, unless the user edited them.
+    const shipped = new Set([...commandSkills(cmdLine).map((k) => k.name), "loadout-setup"].map((n) => join(claude, "skills", n, "SKILL.md")));
+    for (const c of [...manifest.changes]) {
+      if (c.kind !== "file" || !c.path.startsWith(join(claude, "skills") + sep) || shipped.has(c.path)) continue;
+      const cur = await readFile(c.path).catch(() => undefined);
+      if (cur && sha(cur) === c.sha256) {
+        await rm(c.path, { force: true });
+        await rmdir(dirname(c.path)).catch(() => {});
+        manifest.changes = manifest.changes.filter((x) => x !== c);
+        say(`removed ${c.path}`);
+      }
     }
     await save();
     const reg = await loadRegistry(registryDirFor(os, home), userItemsDir(home)); // the same directory the gateway and doctor read
     if (reg.warnings.length) throw new Error(`registry has problems: ${reg.warnings.join("; ")}`);
+    // Folders made under the older library key move to the current one first, so the checks below find them.
+    await migrateLibraryKeys(home, [...reg.items.keys()]).catch(() => {});
+    // A moved pin leaves untouched fetched copies behind: bring them up when the network allows, else the old content stays active (the lock accepts it).
+    const get = memoGet();
+    for (const it of reg.items.values()) {
+      const dest = it.source && itemSource(home, it);
+      const have = dest ? await hashSource(dest) : null;
+      if (have && have !== it.source!.sha256) await syncItem(home, it, { base: os.env.LOADOUT_TARBALL_BASE, get }).catch(() => {});
+    }
     const lock = await writeRegistryFiles(home, reg);
     say(`built the registry: ${Object.keys(lock.items).length} locked of ${reg.items.size} items (library content comes from \`loadout library sync\`)`);
   }
@@ -233,13 +286,25 @@ export async function install(o: InstallOpts = {}): Promise<string[]> {
     }
     note({ kind: "settings-hooks" });
     await save();
-    say("done. Restart Claude Code sessions so they pick up the new hooks. Next: loadout library sync, then loadout registry build");
+    say("hooks, MCP server and commands written");
   }
   return lines;
 }
 
+// Deletes everything in `dir` but the named entries; a map value descends, null keeps the whole entry.
+type Keep = Map<string, Keep | null>;
+async function prune(dir: string, keep: Keep): Promise<void> {
+  for (const name of await readdir(dir).catch(() => [] as string[])) {
+    const k = keep.get(name);
+    if (k === undefined) await rm(join(dir, name), { recursive: true, force: true });
+    // Never through a link: what it points at is not in the data folder.
+    else if (k && (await lstat(join(dir, name))).isDirectory()) await prune(join(dir, name), k);
+  }
+}
+
 // Reverses exactly what the manifest lists. Files the user edited since are kept. Data goes only with removeData.
-export async function uninstall(o: { os?: Os; removeData?: boolean; run?: Run; log?: (l: string) => void } = {}): Promise<string[]> {
+// `keepOwn`: with removeData, these user add-ons (registry entry and library content) are left in place.
+export async function uninstall(o: { os?: Os; removeData?: boolean; keepOwn?: string[]; run?: Run; log?: (l: string) => void } = {}): Promise<string[]> {
   const os = o.os ?? realOs();
   const { home, claude } = resolvePaths(os);
   const run = o.run ?? claudeRunner(os);
@@ -250,7 +315,8 @@ export async function uninstall(o: { os?: Os; removeData?: boolean; run?: Run; l
     say("nothing to uninstall: no install manifest found");
     return lines;
   }
-  if (o.removeData && (m.home !== home || basename(home) === "" || home === dirname(home))) throw new Error(`refusing to remove ${home}: it is not the data folder the install manifest recorded (nothing was changed)`);
+  // Never delete a folder that holds the user's home or Claude config, or that is not recorded as ours.
+  if (o.removeData && (m.home !== home || basename(home) === "" || home === dirname(home) || within(home, os.homedir) || within(home, claude))) throw new Error(`refusing to remove ${home}: it is not the data folder the install manifest recorded (nothing was changed)`);
   // Migrated plugins go back on first: their undo record and loadout's copies live in the data folder (DOGFOOD #80).
   let removeData = o.removeData;
   for (const key of await migratedKeys(home)) {
@@ -307,8 +373,13 @@ export async function uninstall(o: { os?: Os; removeData?: boolean; run?: Run; l
   }
   if (removeData) {
     await gcLinks({ home, claude, sessionId: "", pid: process.pid }, () => false).catch(() => {});
-    await rm(home, { recursive: true, force: true });
-    say(`removed ${home}`);
+    if (o.keepOwn?.length) {
+      await prune(home, new Map([["registry", new Map([["user-items", null]])], ["library", new Map(o.keepOwn.map((k) => [k, null]))]]));
+      say(`removed the data in ${home}, except your own add-ons`);
+    } else {
+      await rm(home, { recursive: true, force: true });
+      say(`removed ${home}`);
+    }
   } else {
     await rm(manifestFile(home), { force: true });
     await rm(`${manifestFile(home)}.bak`, { force: true }); // readJsonWithBak would otherwise bring it back

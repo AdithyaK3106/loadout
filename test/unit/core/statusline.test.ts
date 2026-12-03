@@ -16,6 +16,13 @@ const plan = (over = {}) => ({ plan_id: "pl_1", tier: "small", confidence: 0.9, 
 const U = { ascii: false, alive: live };
 const USAGE = { context_window: { used_percentage: 41.2 }, rate_limits: { five_hour: { used_percentage: 23 } } };
 
+describe("spend on the status line (SIMPLIFY §3, §8)", () => {
+  test("month-to-date spend, and the paused state", () => {
+    expect(renderStatus({}, undefined, { ...U, spend: { spent: 1.234, hit: false } })).toBe("lo idle │ $1.23 this month");
+    expect(renderStatus({}, base(), { ...U, spend: { spent: 10, hit: true } })).toBe("lo idle │ paused: spend cap │ $10.00 this month");
+  });
+});
+
 describe("renderStatus", () => {
   test("idle, routing, planned", () => {
     expect(renderStatus({}, undefined, U)).toBe("lo idle");
@@ -74,12 +81,12 @@ describe("statusline command", () => {
   test("reads the session file of the given session; unknown session is idle", async () => {
     const t = mk();
     try {
-      expect(await statusline([], JSON.stringify({ session_id: "sess-AAAA1111", ...USAGE }), t.os)).toBe("lo idle │ ctx 41% · 5h 23%");
+      expect(await statusline([], JSON.stringify({ session_id: "sess-AAAA1111", ...USAGE }), t.os)).toBe("lo idle │ $0.00 this month │ ctx 41% · 5h 23%");
       const s = await loadSession(t.d, "sess-AAAA1111", "/p", process.pid);
       s.last_plan = plan();
       s.active.skills = ["o/x"];
       await saveSession(t.d, s);
-      expect(await statusline([], JSON.stringify({ session_id: "sess-AAAA1111" }), t.os)).toBe("lo small │ x");
+      expect(await statusline([], JSON.stringify({ session_id: "sess-AAAA1111" }), t.os)).toBe("lo small │ x │ $0.00 this month");
     } finally {
       fs.rmSync(t.d, { recursive: true, force: true });
     }
@@ -87,14 +94,18 @@ describe("statusline command", () => {
   test("bad stdin, bad session id and a wrap that fails all still print a line", async () => {
     const t = mk();
     try {
-      expect(await statusline([], "not json", t.os)).toBe("lo idle");
-      expect(await statusline([], JSON.stringify({ session_id: "../evil" }), t.os)).toBe("lo idle");
+      expect(await statusline([], "not json", t.os)).toBe("lo idle │ $0.00 this month");
+      expect(await statusline([], JSON.stringify({ session_id: "../evil" }), t.os)).toBe("lo idle │ $0.00 this month");
       if (process.platform !== "win32") {
-        expect(await statusline(["--wrap", "exit 1"], "{}", t.os)).toBe("lo idle");
-        expect(await statusline(["--wrap", "echo mine"], "{}", t.os)).toBe("mine lo idle");
+        expect(await statusline(["--wrap", "exit 1"], "{}", t.os)).toBe("lo idle │ $0.00 this month");
+        expect(await statusline(["--wrap", "echo mine"], "{}", t.os)).toBe("mine lo idle │ $0.00 this month");
       }
     } finally {
       fs.rmSync(t.d, { recursive: true, force: true });
     }
   });
+});
+
+test("needs repair shows ahead of the names", () => {
+  expect(renderStatus({}, base({ active: { skills: ["a/b"] } }), { ...U, broken: true })).toBe("lo idle │ needs repair │ b");
 });

@@ -189,3 +189,10 @@ test("DOGFOOD #83: a phase key is a plain word: it becomes a file name and part 
   for (const k of ["p1", "bug-hunt", "tests_2"]) expect(validate(plan(k), reg).ok).toBe(true);
   for (const k of ["../x", "a/b", "a b", "a\\b", ".", "x".repeat(33)]) expect(validate(plan(k), reg).ok).toBe(false);
 });
+
+test("A7: a medium or big plan with no phases is rejected", () => {
+  for (const tier of ["medium", "big"]) {
+    const r = validatePlan({ tier, phases: [], risk: [], reasons: {} }, reg);
+    expect(r.ok, tier).toBe(false);
+  }
+});

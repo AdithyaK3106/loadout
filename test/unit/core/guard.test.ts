@@ -93,7 +93,7 @@ test("loadout_phase_result: installed lo-phase-<kind> agents only", () => {
 });
 
 test("read-only loadout CLI calls pass, others do not", () => {
-  for (const c of ["loadout registry list", "loadout registry list --type skill | head", "loadout plugins list", "loadout config get models.fix", "loadout doctor", "loadout doctor --json", "loadout cards list"]) expect(isReadOnlyBash(c)).toBe(true);
+  for (const c of ["loadout registry list", "loadout registry list --type skill | head", "loadout plugins list", "loadout ai status", "loadout doctor", "loadout doctor --json", "loadout cards list"]) expect(isReadOnlyBash(c)).toBe(true);
   for (const c of ["loadout registry build", "loadout plugins migrate x@y --yes", "loadout off", "loadout config set a b", "loadout"]) expect(isReadOnlyBash(c)).toBe(false);
 });
 
@@ -105,4 +105,9 @@ test("loadout stats with plain flags passes", () => {
 test("chains of read-only commands joined by && or ; pass; one mutating part denies (dogfood #15)", () => {
   for (const c of ["cd /work/loadout && ls src && grep -n x src/a.ts | head -5 && wc -l src/a.ts", "ls src && wc -l a", "ls; git status", "cd /a && cd b; ls"]) expect(isReadOnlyBash(c)).toBe(true);
   for (const c of ["ls && wc -l a && rm b", "ls; rm b", "ls && ", "ls & rm b", "ls &&& rm b", "cd /a && ls > f"]) expect(isReadOnlyBash(c)).toBe(false);
+});
+
+test("doctor is read-only only without flags that write", () => {
+  expect(isReadOnlyBash("loadout doctor --json")).toBe(true);
+  for (const c of ["loadout doctor --json --fix", "loadout doctor --fix"]) expect(isReadOnlyBash(c)).toBe(false);
 });

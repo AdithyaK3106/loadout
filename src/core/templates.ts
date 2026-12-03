@@ -7,6 +7,9 @@ const BOTH_LINE = "Now: use the skill(s) and agent(s) above for this task.";
 const AGENT_LINE = "Now: use the agent(s) above for this task.";
 const SKILL_LINE = "Now: use the skill(s) above for this task.";
 
+// SIMPLIFY §2: the one line added to every prompt, in the wording the reliability test used.
+export const ROUTE_LINE = "[loadout] If this prompt asks you to change or act on code (write, fix, edit, run tests, refactor), call the loadout_route tool once before anything else. Otherwise never call it.";
+
 export function routingInstruction(requestId: string): string {
   return `[loadout] New task. Before editing anything, run the loadout-scout agent with prompt "request_id=${requestId}" and run_in_background set to false (wait for it; do not poll or sleep).`;
 }

@@ -2,9 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { addCmd } from "../../../src/cli/add";
 import { listChoices } from "../../../src/core/add/choices";
-import type { Tty } from "../../../src/core/add/picker";
 import { readControls, selected, setCatalog } from "../../../src/core/controls";
 import { listPlugins, migratePlugin, restorePlugin } from "../../../src/core/plugins/migrate";
 import { inProject, listLocalSkills, adoptSkill } from "../../../src/core/plugins/skills";
@@ -44,7 +42,9 @@ function world() {
 }
 const by = (rows: { label: string; note?: string }[], label: string, note = "") => rows.find((r) => r.label === label && (r.note ?? "").includes(note)) as any;
 
-test.skipIf(process.platform === "win32")("1: a read-only settings file is not rewritten and nothing is copied", async () => {
+const NO_CHMOD = process.platform === "win32" || process.getuid?.() === 0; // chmod cannot block root
+if (NO_CHMOD) console.log("skipping read-only settings test: running as root or on win32");
+test.skipIf(NO_CHMOD)("1: a read-only settings file is not rewritten and nothing is copied", async () => {
   const w = world();
   const f = path.join(w.claude, "settings.json");
   fs.chmodSync(f, 0o444);
@@ -95,7 +95,7 @@ test("5: when the undo of a changed plugin fails, it is not adopted again", asyn
   const before = fs.readFileSync(rec, "utf8");
   fs.writeFileSync(path.join(w.claude, "settings.json"), "{ broken"); // the undo cannot write
   const rows = await listChoices(w.o);
-  const { applyChanges, planChanges } = await import("../../../src/cli/add");
+  const { applyChanges, planChanges } = await import("../../../src/core/add/apply");
   const changed = rows.map((r) => (r.kind === "plugin" ? { ...r, on: true, was: true, wasSkills: ["one", "two"], children: [{ id: "one", label: "one", on: true }, { id: "two", label: "two", on: false }] } : { ...r, on: r.was }));
   const plan = planChanges(changed);
   expect(plan.undo).toHaveLength(1);
@@ -112,9 +112,9 @@ test("6: undoing a 0.2.0 claude.ai record says it must be switched on in claude.
   delete r["pure@m"].switch;
   r["pure@m"].previous = "synced";
   fs.writeFileSync(rec, JSON.stringify(r));
-  const { applyChanges } = await import("../../../src/cli/add");
-  await applyChanges(w.o, { adopt: [], undo: [{ kind: "plugin", key: "pure@m", label: "pure" } as never] });
-  expect(lines.join("")).toContain("switch it back on in claude.ai");
+  const { applyChanges } = await import("../../../src/core/add/apply");
+  const done = await applyChanges(w.o, { adopt: [], undo: [{ kind: "plugin", key: "pure@m", label: "pure" } as never] });
+  expect(done.notes.join(" ")).toContain("switch it back on in claude.ai");
 });
 
 test("7: extras declared inside plugin.json are named too", async () => {

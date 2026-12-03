@@ -172,13 +172,13 @@ describe("icacls", () => {
     const b = fileBackend(t.deps);
     await b.set("A", "1");
     await b.set("A", "2");
-    const want = (p: string) => ["icacls", [p, "/inheritance:r", "/grant:r", "PC\\alice:F"]];
+    const want = (p: string) => ["C:\\Windows\\System32\\icacls.exe", [p, "/inheritance:r", "/grant:r", "PC\\alice:F"]];
     const got = calls.map((c) => [c.cmd, c.args]);
     expect(got).toContainEqual(want(t.file));
     expect(got).toContainEqual(want(t.file + ".bak"));
     calls.length = 0;
     await b.get("A");
-    expect(calls.map((c) => [c.cmd, c.args])).toContainEqual(want(t.file));
+    expect(calls.map((c) => [c.cmd, c.args])).toEqual([want(t.file)]); // one icacls per get
   });
   test("home gets an inheritable owner-only ACL before the first write (WR-03)", async () => {
     const calls: Call[] = [];

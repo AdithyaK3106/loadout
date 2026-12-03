@@ -34,7 +34,7 @@ test("write areas per phase kind", () => {
   expect((bad as { reason: string }).reason).toContain("outside phase write area");
   expect(g("Edit", "/proj/src/a.ts", phase("tests")).kind).toBe("deny");
   expect(g("Edit", "/proj/tests/a.ts", phase("tests")).kind).toBe("none");
-  expect(g("Write", "/proj/.loadout/runs/r1/p1-findings.md", phase("tests")).kind).toBe("none");
+  expect(g("Write", "/proj/.loadout/runs/r1/p1-findings.md", phase("tests", { handoff: { path: ".loadout/runs/r1/p1-findings.md", required_sections: [] } as never })).kind).toBe("none");
   expect(g("Write", "/proj/.loadout/runs/r1/code.md", phase("code")).kind).toBe("none"); // its own handoff
   expect(g("Write", "/proj/docs/r.md", phase("report")).kind).toBe("none");
   expect(g("Write", "/proj/src/a.ts", phase("report")).kind).toBe("deny");
@@ -214,4 +214,61 @@ test("DOGFOOD #74: a phase writes in the run's scratch folder, by full path or a
   expect(b(`echo x > ${os.tmpdir()}/p.txt`, { scratch: os.tmpdir() })).toBe("deny"); // only a loadout-<run>-* folder counts (run.json is a file in the project)
   fs.symlinkSync(d, path.join(scratch, "link"), "junction");
   expect(b(`echo x > ${scratch}/link/src.py`)).toBe("deny"); // the real target is the project: its area rules apply
+});
+
+test("A1: a symlink in the claude scratchpad cannot carry a write out of it", () => {
+  if (process.platform === "win32") return;
+  const tmp = fs.realpathSync.native(os.tmpdir());
+  const sp = fs.mkdtempSync(path.join(tmp, "claude-a1-"));
+  const outside = proj();
+  dirs.push(sp);
+  fs.mkdirSync(path.join(sp, "s"));
+  fs.symlinkSync(outside, path.join(sp, "s", "link"));
+  const d = proj();
+  expect(g("Write", path.join(sp, "s", "plain.txt"), phase("code"), { dir: d }).kind).toBe("none");
+  expect(g("Write", path.join(sp, "s", "link", "x.txt"), phase("code"), { dir: d }).kind).toBe("deny");
+});
+
+test("A8: phase p1 cannot write phase p1-x's handoff", () => {
+  const d = proj();
+  const ph = phase("code", { handoff: { path: ".loadout/runs/r1/p1-code.md", required_sections: [] } as never });
+  expect(g("Write", `${d}/.loadout/runs/r1/p1-code.md`, ph, { dir: d }).kind).toBe("none");
+  expect(g("Write", `${d}/.loadout/runs/r1/p1-brief.md`, ph, { dir: d }).kind).toBe("none");
+  expect(g("Write", `${d}/.loadout/runs/r1/p1-x-code.md`, ph, { dir: d }).kind).toBe("deny");
+  expect(g("Write", `${d}/.loadout/runs/r1/p1-x-brief.md`, ph, { dir: d }).kind).toBe("deny");
+});
+
+test("bashTargets: cp/install/ln write only the destination; mv also its sources", () => {
+  expect(bashTargets("cp /usr/share/dict/words fixtures/")).toEqual(["fixtures/"]);
+  expect(bashTargets("ln -s ../shared/x .")).toEqual(["."]);
+  expect(bashTargets("cp tests/x.ts src/")).toEqual(["src/"]);
+  expect(bashTargets("cp -t dest a b")).toEqual(["dest"]);
+  expect(bashTargets("install --target-directory=dest a b")).toEqual(["dest"]);
+  expect(bashTargets("mv a.ts src/b.ts")).toEqual(["a.ts", "src/b.ts"]);
+});
+
+test("bashTargets: sed/perl -i skips every script, keeps every file", () => {
+  expect(bashTargets("sed -i '' 's/a/b/' f")).toEqual(["f"]);
+  expect(bashTargets("sed -i -e 's/a/b/' -e 's/c/d$/' f")).toEqual(["f"]);
+  expect(bashTargets("sed -i.bak 's/a/b/' f g")).toEqual(["f", "g"]);
+  expect(bashTargets("perl -pi -e 's/a/$1/' f")).toEqual(["f"]);
+  expect(bashTargets("sed -i 's/a/b/' src/a.py $X/b")).toEqual(["src/a.py", "$X/b"]);
+});
+
+test("cloud review: pipes and redirections are not cp/sed/mv targets", () => {
+  expect(bashTargets("cp evil .loadout/runs/r1/run.json 2>/dev/null")).toEqual([".loadout/runs/r1/run.json"]);
+  expect(bashTargets("cp x .git/hooks/pre-commit | cat")).toEqual([".git/hooks/pre-commit"]);
+  expect(bashTargets("sed -i 's/a/b/' f | head")).toEqual(["f"]);
+  expect(bashTargets("cp a b > /dev/null")).toEqual(["b"]);
+  expect(bashTargets("cp a b 2>&1 | tee")).toEqual(["b"]);
+  expect(bashTargets("cp a b &> /dev/null")).toEqual(["b"]);
+  expect(bashTargets("cp a b >> log.txt")).toEqual(expect.arrayContaining(["b", "log.txt"]));
+  expect(bashTargets("cp a b 2> err.txt")).toEqual(expect.arrayContaining(["b", "err.txt"]));
+  expect(bashTargets("cp a b < in.txt")).toEqual(["b"]);
+  expect(bashTargets("cat x | cp a .git/hooks/h")).toEqual([".git/hooks/h"]);
+  expect(bashTargets("mv a b 2>/dev/null")).toEqual(["a", "b"]);
+  expect(bashTargets("cp a '$D' | cat")).toEqual(["$D"]);
+  const b = (cmd: string) => phaseGuard("Bash", { command: cmd }, { projectDir: "/proj", phase: phase("code"), runId: "r1", hasTestRunner: false });
+  for (const c of ["cp evil .loadout/runs/r1/run.json 2>/dev/null", "cp x .git/hooks/pre-commit | cat", "cp a b > /dev/null; cp x .git/hooks/p 2>&1"]) expect(b(c).kind, c).toBe("deny");
+  expect(b("cp a src/b.py 2>/dev/null | cat").kind).toBe("none");
 });

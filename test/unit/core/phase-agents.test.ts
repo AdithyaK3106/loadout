@@ -7,7 +7,7 @@ import { type Run, install, uninstall } from "../../../src/core/install/install"
 import { PHASE_AGENT_KINDS, phaseAgentName } from "../../../src/core/runs/policies";
 import { realOs } from "../../../src/platform/paths";
 
-const MCP = "mcp__loadout__loadout_phase_result, mcp__loadout__loadout_find, mcp__loadout__loadout_describe, mcp__loadout__loadout_call";
+const MCP = "mcp__loadout__loadout_phase_result, mcp__loadout__loadout_card, mcp__loadout__loadout_find, mcp__loadout__loadout_describe, mcp__loadout__loadout_call";
 const WRITING = `Read, Write, Edit, Bash, Glob, Grep, ${MCP}`;
 const READONLY = `Read, Grep, Glob, Bash, ${MCP}`;
 const front = (kind: string) => {
@@ -17,7 +17,7 @@ const front = (kind: string) => {
 };
 
 test("names", () => {
-  expect([...PHASE_AGENT_KINDS]).toEqual(["code", "tests", "bughunt", "fix", "report", "research", "mechanical", "architecture", "task"]);
+  expect([...PHASE_AGENT_KINDS]).toEqual(["task", "architecture", "code", "tests", "bughunt", "fix", "report", "research", "mechanical"]);
   expect(phaseAgentName("fix")).toBe("lo-phase-fix");
 });
 

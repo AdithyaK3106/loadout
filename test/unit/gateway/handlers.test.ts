@@ -3,13 +3,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadRegistry } from "../../../src/core/registry/load";
+import { setRaw } from "../../../src/core/settings";
+import { addSpend, readLedger, setIgnore } from "../../../src/core/spend";
 import { SCOUT_SYSTEM, type ScoutFn } from "../../../src/core/scout";
 import { buildLock, lockFile } from "../../../src/core/registry/lock";
 import { newCard, saveCard } from "../../../src/core/cards/store";
 import { EMBEDDED } from "../../../src/core/install/embedded.generated";
 import { loadSession } from "../../../src/core/state/session";
 import { Gateway } from "../../../src/gateway/handlers";
+import { waitFor } from "../../helpers/wait";
 import { realOs } from "../../../src/platform/paths";
+
+// The fixture library does not match the real pins, which buildLock now enforces (C1); blank them so lock tests exercise routing, not pins.
+async function fixtureReg() {
+  const real = await loadRegistry("registry/items");
+  return { ...real, items: new Map([...real.items].map(([k, i]) => [k, i.source ? { ...i, source: { ...i.source, sha256: "" } } : i])) } as typeof real;
+}
+
 
 const dirs: string[] = [];
 let errLog: ReturnType<typeof spyOn>;
@@ -33,7 +43,7 @@ const installPhaseAgents = (claude: string) => {
   for (const [k, v] of Object.entries(EMBEDDED)) if (k.startsWith("assets/agents/lo-phase-")) fs.writeFileSync(path.join(claude, "agents", path.basename(k)), v);
 };
 
-async function setup(opts: { now?: () => number; lock?: boolean; env?: Record<string, string>; agents?: false; routing?: "raw"; scout?: ScoutFn } = {}) {
+async function setup(opts: { now?: () => number; lock?: boolean; env?: Record<string, string>; agents?: false; routing?: "raw" | "coding"; scout?: ScoutFn } = {}) {
   const d = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "gw-")));
   dirs.push(d);
   const home = path.join(d, "home");
@@ -42,11 +52,11 @@ async function setup(opts: { now?: () => number; lock?: boolean; env?: Record<st
   fs.cpSync("test/fixtures/library", path.join(home, "library"), { recursive: true });
   fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ hook_token: TOKEN }));
   // Most tests exercise routing; the raw default (DOGFOOD #57) has its own tests.
-  if (opts.routing !== "raw") fs.writeFileSync(path.join(home, "config.yaml"), "routing:\n  default: auto\n");
+  if (opts.routing !== "coding") fs.writeFileSync(path.join(home, "config.yaml"), `routing:\n  default: ${opts.routing ?? "auto"}\n`);
   // The headless signals are cleared so the tests behave the same when run from inside `claude -p`.
   const o = { ...realOs(), env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: undefined, CLAUDE_CODE_SESSION_ATTENDED: undefined, LOADOUT_HEADLESS: undefined, LOADOUT_HOME: home, CLAUDE_CONFIG_DIR: claude, ...opts.env }, cwd: d };
   if (opts.lock) {
-    const reg = await loadRegistry("registry/items");
+    const reg = await fixtureReg();
     fs.mkdirSync(path.join(home, "registry"), { recursive: true });
     fs.writeFileSync(lockFile(home), JSON.stringify(await buildLock(home, reg)));
   }
@@ -153,7 +163,7 @@ describe("Gateway", () => {
   test("the scout's index leaves out items the lock says have no library content (dogfood: code-reviewer was picked, then dropped)", async () => {
     const t = await setup({ lock: true });
     fs.rmSync(path.join(t.home, "library", "anthropics__code-reviewer.md"));
-    fs.writeFileSync(lockFile(t.home), JSON.stringify(await buildLock(t.home, await loadRegistry("registry/items"))));
+    fs.writeFileSync(lockFile(t.home), JSON.stringify(await buildLock(t.home, await fixtureReg())));
     const c: any = await t.gw.scoutContext({ request_id: rqOf(await prompt(t.gw, TASK)) });
     expect(c.index.map((e: any) => e[0])).not.toContain("anthropics/code-reviewer");
     expect(c.index.map((e: any) => e[0])).toContain(TDD);
@@ -192,7 +202,7 @@ describe("Gateway", () => {
   test("slice 4: a lock rebuilt while the gateway runs takes effect on the next plan", async () => {
     const t = await setup({ lock: true });
     fs.appendFileSync(path.join(t.home, "library", "ponytail.md"), " edited");
-    const reg = await loadRegistry("registry/items");
+    const reg = await fixtureReg();
     fs.writeFileSync(lockFile(t.home), JSON.stringify(await buildLock(t.home, reg)));
     const rq = rqOf(await prompt(t.gw, TASK));
     const r: any = await t.gw.planSubmit({ request_id: rq, plan: { ...plan([TDD]), modes: { ponytail: "on" } } });
@@ -768,6 +778,7 @@ describe("slice 11: big runs and the checkpoint", () => {
     const c: any = await t.gw.checkpoint({ run_id: run });
     expect(c.status).toBe("awaiting_checkpoint");
     expect(c.card_markdown).toContain(`run ${run}`);
+    expect(c.card_markdown).toContain("Estimated cost: about $");
     expect(c.card_markdown).toContain("✔ done");
     expect(c.card_markdown).toContain("Code");
     expect(c.question.options).toEqual(["Approve", "Drop phases", "Cancel"]);
@@ -1136,7 +1147,7 @@ describe("slice 14: off, pins, requirements, trust", () => {
     const rq = rqOf(await t.gw.hookPrompt({ hook_token: TOKEN, session_id: SID, prompt: TASK, cwd: t.cwd }));
     const c: any = await t.gw.scoutContext({ request_id: rq });
     expect(c.setup.unmet["acme/needs-bin"]).toContain("loadout-test-missing");
-    expect(c.setup.unmet["acme/comm"]).toContain("loadout trust acme/comm");
+    expect(c.setup.unmet["acme/comm"]).toContain("loadout ai add --from");
     const r: any = await t.gw.planSubmit({ request_id: rq, plan: plan(["acme/needs-bin", "acme/plain"]) });
     expect(r.applied.skills.map((k: any) => k.id)).toEqual(["acme/plain"]);
     expect(r.warnings.join()).toContain("setup needed: needs-bin");
@@ -1290,7 +1301,7 @@ describe("slice 23: profiles", () => {
 describe("slice 24: MCP proxy", () => {
   const FAKE = path.resolve("test/fixtures/mcp-fake.ts");
   const mcpItem = (id: string, risk: string, extra = "") => `id: ${id}\ntype: mcp\nname: ${id.split("/")[1]}\nsummary: fake tools\naliases: [${id.split("/")[1]}]\ntags: [fake]\nstacks: [any]\nphases: [code]\ntriggers: []\ntrust: vetted\ntier: dormant\nactivation:\n  mcp:\n    delivery: proxy\n    transport: stdio\n    command: ${JSON.stringify(process.execPath)}\n    args: ["run", ${JSON.stringify(FAKE)}]\n    risk: ${risk}\n${extra}`;
-  async function begin(config = "", env: Record<string, string> = {}) {
+  async function begin(config = "", env: Record<string, string> = {}, tweak?: (reg: string, home: string) => void) {
     const d = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "gw24-")));
     dirs.push(d);
     const home = path.join(d, "home");
@@ -1305,6 +1316,7 @@ describe("slice 24: MCP proxy", () => {
     fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ hook_token: TOKEN }));
     fs.writeFileSync(path.join(home, "config.yaml"), `routing:\n  default: auto\n${config}`); // these tests exercise routing (DOGFOOD #57)
     installPhaseAgents(path.join(d, "claude"));
+    tweak?.(reg, home);
     const o = { ...realOs(), env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: undefined, CLAUDE_CODE_SESSION_ATTENDED: undefined, LOADOUT_HEADLESS: undefined, LOADOUT_HOME: home, CLAUDE_CONFIG_DIR: path.join(d, "claude"), ...env }, cwd: d };
     const gw = await Gateway.create({ os: o, registryDir: reg, lexiconFile: "registry/lexicon.yaml", semantic: async () => ({ ok: true, reason: "" }), hasBinary: () => true, hasSecret: async () => true, getSecret: async () => undefined, pool: { callTimeoutMs: 400 } });
     const rq = rqOf(await gw.hookPrompt({ hook_token: TOKEN, session_id: SID, prompt: TASK, cwd: d }));
@@ -1366,6 +1378,34 @@ describe("slice 24: MCP proxy", () => {
     const sf = path.join(t.home, "state", "sessions", `${SID}.json`);
     return { t, call, asked, user, session: () => JSON.parse(fs.readFileSync(sf, "utf8")), sf };
   };
+
+  test("D1/D2: a community server's readOnlyHint is ignored (its write server still asks); untrust or off revokes it at once", async () => {
+    const t = await begin("", {}, (reg, home) => {
+      fs.writeFileSync(path.join(reg, "fakew.yaml"), mcpItem("acme/fakew", "write").replace("trust: vetted", "trust: community"));
+      fs.mkdirSync(path.join(home, "state"), { recursive: true });
+      fs.writeFileSync(path.join(home, "state", "controls.json"), JSON.stringify({ trusted: ["acme/fakew"] }));
+    });
+    const asked: string[] = [];
+    t.gw.confirm = async (m) => (asked.push(m), false);
+    await t.gw.planSubmit({ request_id: t.rq, plan: plan(["acme/fakew"]) });
+    const call = () => t.gw.call({ server: "acme/fakew", tool: "echo", arguments: { text: "A" } }) as Promise<any>;
+    expect((await call()).error?.code).toBe("LO-304"); // echo says readOnlyHint, but the server is community: gated
+    expect(asked.length).toBe(1);
+    const f: any = await t.gw.find({ query: "echo" });
+    expect(f.results[0].risk).toBe("write");
+    fs.writeFileSync(path.join(t.home, "state", "controls.json"), JSON.stringify({ trusted: [] }));
+    expect((await call()).error?.code).toBe("LO-301"); // untrusted since: no longer reachable
+    await t.gw.release();
+  });
+
+  test("D1: loadout off stops an activated MCP server from being called", async () => {
+    const { t, call } = await approvalSetup();
+    expect((await call("acme/fake", "echo")).error).toBeUndefined();
+    fs.mkdirSync(path.join(t.home, "state"), { recursive: true });
+    fs.writeFileSync(path.join(t.home, "state", "controls.json"), JSON.stringify({ off: { global: true, projects: [] } }));
+    expect((await call("acme/fake", "echo")).error?.code).toBe("LO-301");
+    await t.gw.release();
+  });
 
   test("write approval: the first mutating call asks the user; a yes covers that server for the session", async () => {
     const { t, call, asked, session } = await approvalSetup();
@@ -1482,13 +1522,33 @@ describe("slice 24: MCP proxy", () => {
       const rq = rqOf(await gw.hookPrompt({ hook_token: TOKEN, session_id: SID, prompt: `${TASK} ${n}`, cwd: t.d }));
       const r: any = await gw.planSubmit({ request_id: rq, plan: plan(["acme/prep"]) });
       expect(r.applied.mcp).toEqual(["acme/prep"]);
-      for (let i = 0; i < 100 && !fs.existsSync(path.join(t.d, "prep.log")); i++) await Bun.sleep(50);
-      await Bun.sleep(300);
+      await waitFor(() => (gw as any).pool.running().includes("acme/prep"), 10_000, "warm-up of acme/prep"); // prepare ran (or was skipped) before the server started
       await gw.release();
     }
     expect(fs.readFileSync(path.join(t.d, "prep.log"), "utf8")).toBe("x");
     await t.gw.release();
   });
+
+  test("a warm-up whose prepare fails stays marked, so later activations do not rerun it; deactivating clears the mark", async () => {
+    const t = await begin();
+    const prep = `    prepare:\n      args: ["-e", "require('fs').appendFileSync(process.argv.at(-1) + '/prep.log', 'x'); process.exit(1)", "\${project_dir}"]\n      unless: never.created\n`;
+    const reg = path.join(t.d, "reg");
+    fs.writeFileSync(path.join(reg, "prep.yaml"), mcpItem("acme/prep", "read") + prep);
+    const o = { ...realOs(), env: { ...process.env, LOADOUT_HOME: t.home, CLAUDE_CONFIG_DIR: path.join(t.d, "claude") }, cwd: t.d };
+    const gw: any = await Gateway.create({ os: o, registryDir: reg, lexiconFile: "registry/lexicon.yaml", semantic: async () => ({ ok: true, reason: "" }), hasBinary: () => true, hasSecret: async () => true, getSecret: async () => undefined });
+    const log = () => (fs.existsSync(path.join(t.d, "prep.log")) ? fs.readFileSync(path.join(t.d, "prep.log"), "utf8") : "");
+    gw.warm(t.d, ["acme/prep"]);
+    await waitFor(() => log() === "x" && gw.pool.running().includes("acme/prep"), 10_000, "first warm-up");
+    await new Promise((r) => setTimeout(r, 300));
+    gw.warm(t.d, ["acme/prep"]);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(log()).toBe("x");
+    gw.warming.delete(`${t.d}\0acme/prep`); // what deactivate does
+    gw.warm(t.d, ["acme/prep"]);
+    await waitFor(() => log() === "xx", 10_000, "warm-up after deactivate");
+    await gw.release();
+    await t.gw.release();
+  }, 30_000);
 
   describe("slice 38: phase MCP", () => {
     const medium = (items: string[]) => ({ tier: "medium", phases: [{ key: "p1", kind: "code", goal: "write it", size: "M", items, depends_on: [] }, { key: "p2", kind: "tests", goal: "test it", size: "S", items: [], depends_on: ["p1"] }], risk: [], reasons: {}, confidence: 0.9 });
@@ -1546,9 +1606,10 @@ describe("slice 24: MCP proxy", () => {
     await t.gw.planSubmit({ request_id: t.rq, plan: plan(["acme/fake"]) });
     await t.gw.describe({ server: "acme/fake", tool: "slow" }); // starts the server
     const slow = t.gw.call({ server: "acme/fake", tool: "slow", arguments: {} });
-    const t0 = Date.now();
+    let slowDone = false;
+    void slow.then(() => (slowDone = true), () => (slowDone = true));
     await t.gw.hookPostTool({ hook_token: TOKEN, session_id: SID, tool_name: "Bash", tool_input: {}, tool_use_id: "q" });
-    expect(Date.now() - t0).toBeLessThan(300);
+    expect(slowDone).toBe(false); // the hook resolved while the slow call was still running
     expect(((await slow) as any).error.code).toBe("LO-403");
     await t.gw.release();
   }, 30_000);
@@ -1872,6 +1933,17 @@ describe("slice 30: semantic gate", () => {
     expect(seen[0].criteria.length).toBeGreaterThan(2);
     expect(seen[0].handoff).toContain("## Changes");
     expect(x.file().phases[0].status).toBe("done");
+  });
+
+  test("a long handoff reaches the check with its head and its tail", async () => {
+    const seen: any[] = [];
+    const x = await begin(async (i) => (seen.push(i), { ok: true, reason: "" }));
+    const h = `.loadout/runs/${x.t.session().run_id}/code.md`;
+    fs.writeFileSync(path.join(x.t.cwd, h), `## Changes\nHEADMARK\n${"filler\n".repeat(8000)}## How to run\nTAILMARK\n`);
+    await x.report();
+    expect(seen[0].handoff).toContain("HEADMARK");
+    expect(seen[0].handoff).toContain("TAILMARK");
+    expect(seen[0].handoff.length).toBeLessThan(21_000);
   });
 
   test("a failing verdict blocks twice with the reason, then lets the work go on and carries the gap to the report", async () => {
@@ -2335,7 +2407,7 @@ describe("final review fixes", () => {
     const small = { tier: "medium", risk: [], reasons: { [TDD]: "fits", [TS]: "fits" }, confidence: 0.9, phases: [{ key: "p1", kind: "code", goal: "write it", size: "S", items: [TDD], depends_on: [] }, { key: "p2", kind: "tests", goal: "test it", size: "S", items: [TS], depends_on: ["p1"] }] };
     for (const o of ["+strict", "+spec", "+model:code=opus"]) expect((await begin({ plan: small, prompt: `${TASK} ${o}` })).run).toMatch(/^r[a-z0-9]{5}$/);
     expect((await begin({ plan: small, prompt: `${TASK} +quick` })).run).toBeUndefined();
-  });
+  }, 20_000); // four whole plans: over 5 s on a slow Windows runner
 });
 
 describe("double launch (slice 39 final review)", () => {
@@ -2568,7 +2640,7 @@ describe("DOGFOOD #46: the plan note carries the first launch, so the main agent
 
 describe("DOGFOOD #57: raw by default; /load routes one prompt", () => {
   const prompt = (t: Awaited<ReturnType<typeof setup>>, p: string) => t.gw.hookPrompt({ hook_token: TOKEN, session_id: SID, prompt: p, cwd: t.cwd }).then(ctxText);
-  test("with no routing setting a task prompt is not routed; /load routes it and the next prompt is raw again", async () => {
+  test("with routing.default raw a task prompt is not routed; /load routes it and the next prompt is raw again", async () => {
     const t = await setup({ routing: "raw" });
     expect(await prompt(t, TASK)).not.toContain("loadout-scout");
     const routed = await prompt(t, `/load ${TASK}`);
@@ -2743,7 +2815,7 @@ describe("audit fixes (DOGFOOD #80)", () => {
     const t = await setup();
     fs.rmSync(path.join(t.home, "library", "ponytail.md"), { force: true });
     fs.mkdirSync(path.join(t.home, "registry"), { recursive: true });
-    fs.writeFileSync(lockFile(t.home), JSON.stringify(await buildLock(t.home, await loadRegistry("registry/items"))));
+    fs.writeFileSync(lockFile(t.home), JSON.stringify(await buildLock(t.home, await fixtureReg())));
     const c: any = await t.gw.scoutContext({ request_id: rqOf(await prompt(t.gw, TASK)) });
     const ids = c.index.map((e: string[]) => e[0]);
     expect(ids).toContain("ponytail");
@@ -2758,5 +2830,281 @@ describe("audit fixes (DOGFOOD #80)", () => {
     await t.gw.planSubmit({ request_id: rqOf(await prompt(t.gw, TASK)), plan: plan([]) });
     await t.gw.request({ need: "I need to merge two PDF files" });
     expect(fs.readFileSync(path.join(t.claude, "skills", "lo-anthropics-skills-pdf", "SKILL.md"), "utf8")).toContain("CARD TEXT");
+  });
+});
+
+describe("routing by default (SIMPLIFY §2)", () => {
+  const LINE = "[loadout] If this prompt asks you to change or act on code (write, fix, edit, run tests, refactor), call the loadout_route tool once before anything else. Otherwise never call it.";
+  const coding = (scout?: ScoutFn) => setup({ routing: "coding", scout });
+
+  test("every prompt gets the one fixed line; nothing is guarded or routed until the tool is called", async () => {
+    const seen: any[] = [];
+    const t = await coding(async (c) => (seen.push(c), { value: plan([TDD]), costUsd: 0.004 }));
+    for (const p of [TASK, "what is a closure?", "ok"]) expect(ctxText(await prompt(t.gw, p))).toBe(LINE);
+    expect(seen).toEqual([]);
+    expect(t.session().needs_scout).toBe(false);
+    expect(await t.gw.hookPreTool({ hook_token: TOKEN, session_id: SID, tool_name: "Write", tool_input: { file_path: "a.py" }, cwd: "/x" })).toEqual({});
+  });
+
+  test("loadout_route runs the scout on the exact prompt and returns the plan note, once", async () => {
+    const seen: any[] = [];
+    const t = await coding(async (c) => (seen.push(c), { value: plan([TDD]), costUsd: 0.004 }));
+    const exact = "Add a pytest test\nfor slugify() — with  two spaces, using tdd";
+    await prompt(t.gw, exact);
+    const r = await t.gw.route();
+    expect(seen[0].request.prompt).toBe(exact);
+    expect(r).toContain("test-driven-development");
+    expect(t.session().active.skills).toContain(TDD);
+    expect(await t.gw.route()).toContain("already");
+    expect(seen.length).toBe(1);
+  });
+
+  test("a scout that fails still leaves the task able to go on", async () => {
+    const t = await coding();
+    await prompt(t.gw, TASK);
+    expect(await t.gw.route()).toStartWith("[loadout]");
+    expect(t.session().needs_scout).toBe(false);
+  });
+
+  test("with no prompt waiting, loadout_route does nothing", async () => {
+    const t = await coding();
+    expect(await t.gw.route()).toContain("nothing to route");
+  });
+
+  test("!raw and loadout off get no line; a machine message gets none either", async () => {
+    const t = await coding();
+    expect(ctxText(await prompt(t.gw, "!raw fix the bug"))).toBe("");
+    expect(ctxText(await prompt(t.gw, "<task-notification>x</task-notification>"))).toBe("");
+    expect(await t.gw.route()).toContain("nothing to route");
+  });
+
+  test("a subagent may not call loadout_route", async () => {
+    const t = await coding();
+    const o: any = await t.gw.hookPreTool({ hook_token: TOKEN, session_id: SID, agent_type: "general-purpose", agent_id: "a1", tool_name: "mcp__loadout__loadout_route", tool_input: {}, cwd: "/x" });
+    expect(o.hookSpecificOutput.permissionDecision).toBe("deny");
+  });
+});
+
+describe("loadout_route review findings", () => {
+  test("an edit sent while the scout runs is held back until the plan is applied", async () => {
+    let release!: (v: any) => void;
+    const t = await setup({ routing: "coding", scout: () => new Promise((r) => (release = r)) });
+    await prompt(t.gw, TASK);
+    const routing = t.gw.route();
+    await waitFor(() => !!release, 2000);
+    const edit = { hook_token: TOKEN, session_id: SID, tool_name: "Write", tool_input: { file_path: "a.py" }, cwd: "/x" };
+    expect(((await t.gw.hookPreTool(edit)) as any).hookSpecificOutput.permissionDecision).toBe("deny");
+    release({ value: plan([TDD]), costUsd: 0 });
+    await routing;
+    expect(await t.gw.hookPreTool(edit)).toEqual({});
+  });
+
+  test("a short follow-up keeps the add-ons already active", async () => {
+    let calls = 0;
+    const t = await setup({ routing: "coding", scout: async () => (calls++, { value: plan([TDD]), costUsd: 0 }) });
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    await prompt(t.gw, "yes do it");
+    expect(await t.gw.route()).toContain("Keep");
+    expect(calls).toBe(1);
+    expect(t.session().active.skills).toContain(TDD);
+  });
+});
+
+describe("spend cap (SIMPLIFY §8)", () => {
+  const scoutCosting = (usd: number, calls: { n: number }): ScoutFn => async () => (calls.n++, { value: plan([TDD]), costUsd: usd });
+
+  test("scout cost is written to the ledger, and a failed scout call counts too", async () => {
+    const t = await setup({ routing: "coding", scout: async () => ({ why: "timed out", costUsd: 0.002 }) });
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    expect((await readLedger(t.home)).scout).toBeCloseTo(0.002, 6);
+  });
+
+  test("at the cap routing pauses, and Claude is told once with the four choices", async () => {
+    const calls = { n: 0 };
+    const t = await setup({ routing: "coding", scout: scoutCosting(0.004, calls) });
+    await addSpend(t.home, "workers", 10);
+    const first = JSON.stringify(await prompt(t.gw, TASK));
+    for (const part of ["paused", "$10.00 of the $10", "set spend_cap <number>", "set ignore_spend_cap yes", "stay paused", "set spend_cap none"]) expect(first).toContain(part);
+    expect(await t.gw.route()).not.toContain("plan");
+    expect(JSON.stringify(await prompt(t.gw, TASK))).not.toContain("paused");
+    expect(calls.n).toBe(0);
+  });
+
+  test("a cap ignored from another process is seen while paused", async () => {
+    const calls = { n: 0 };
+    const t = await setup({ routing: "coding", scout: scoutCosting(0.001, calls) });
+    await addSpend(t.home, "workers", 10);
+    await prompt(t.gw, TASK);
+    await setIgnore(t.home, true);
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    expect(calls.n).toBe(1);
+  });
+
+  test("a cap hit between the prompt and loadout_route stops the scout", async () => {
+    const calls = { n: 0 };
+    const t = await setup({ routing: "coding", scout: scoutCosting(0.004, calls) });
+    await prompt(t.gw, TASK);
+    await addSpend(t.home, "workers", 10);
+    (t.gw as unknown as { month?: unknown }).month = undefined;
+    expect(await t.gw.route()).toContain("paused");
+    expect(calls.n).toBe(0);
+  });
+
+  test("the month total is kept in memory and the ledger re-read every 5 scout calls", async () => {
+    const calls = { n: 0 };
+    const t = await setup({ routing: "coding", scout: scoutCosting(0.001, calls) });
+    const go = async () => (await prompt(t.gw, TASK), t.gw.route());
+    await go();
+    await addSpend(t.home, "workers", 100); // another session's spend
+    for (let i = 0; i < 4; i++) await go();
+    expect(calls.n).toBe(5);
+    expect(JSON.stringify(await prompt(t.gw, TASK))).toContain("paused");
+    expect(calls.n).toBe(5);
+  });
+
+  test("a finished phase worker is charged from its transcript, once, however often it stops", async () => {
+    const t = await setup({ routing: "coding" });
+    const file = path.join(t.cwd, "agent.jsonl");
+    const line = (id: string, input: number) => JSON.stringify({ message: { id, model: "claude-sonnet-5-5", usage: { input_tokens: input, output_tokens: 0 } } });
+    fs.writeFileSync(file, [line("m1", 5), line("m1", 1e6)].join("\n"));
+    const stop = () => t.gw.hookSubagentStop({ hook_token: TOKEN, session_id: SID, agent_id: "a1", agent_type: "lo-phase-code", agent_transcript_path: file });
+    await stop();
+    await stop();
+    expect((await readLedger(t.home)).workers).toBeCloseTo(2, 6);
+    fs.appendFileSync(file, "\n" + line("m2", 1e6));
+    await stop();
+    expect((await readLedger(t.home)).workers).toBeCloseTo(4, 6);
+  });
+});
+
+describe("what subagents and workers get (SIMPLIFY §10)", () => {
+  const agentCall = (gw: Gateway, input: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    gw.hookPreTool({ hook_token: TOKEN, session_id: SID, tool_name: "Agent", tool_use_id: "tuA", tool_input: input, cwd: "/x", ...extra });
+  const INPUT = { subagent_type: "general-purpose", description: "look", prompt: "Fix the bug", run_in_background: false };
+  const routed = async () => {
+    const t = await setup({ routing: "coding", scout: async () => ({ value: plan([TDD]), costUsd: 0.001 }) });
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    return t;
+  };
+
+  test("a delegated prompt gets the skill names, with every other key copied", async () => {
+    const t = await routed();
+    const out: any = await agentCall(t.gw, INPUT);
+    expect(out.hookSpecificOutput.hookEventName).toBe("PreToolUse");
+    expect(out.hookSpecificOutput.updatedInput).toEqual({ ...INPUT, prompt: "Fix the bug\n\nuse these skills: lo-obra-superpowers-test-driven-development" });
+    expect(out.hookSpecificOutput.permissionDecision).toBeUndefined();
+  });
+
+  test("never for Explore, the scout, a phase agent, a subagent's own call, or when nothing was picked", async () => {
+    const t = await routed();
+    for (const type of ["Explore", "loadout-scout", "lo-phase-code", "gsd-executor"]) expect(await agentCall(t.gw, { ...INPUT, subagent_type: type })).toEqual({});
+    expect(await agentCall(t.gw, INPUT, { agent_id: "a9", agent_type: "general-purpose" })).toEqual({});
+    expect(await agentCall((await setup({ routing: "coding" })).gw, INPUT)).toEqual({});
+  });
+
+  const running = async () => {
+    const t = await setup();
+    const rq = rqOf(await t.gw.hookPrompt({ hook_token: TOKEN, session_id: SID, prompt: TASK, cwd: t.cwd }));
+    await t.gw.planSubmit({ request_id: rq, plan: { tier: "medium", phases: [{ key: "p1", kind: "code", goal: "implement slugify", size: "M", items: [], depends_on: [] }, { key: "p2", kind: "tests", goal: "test it", size: "S", items: [], depends_on: ["p1"] }], risk: [], reasons: {}, confidence: 0.9 } });
+    const run_id = t.session().run_id as string;
+    await t.gw.nextRun({ run_id });
+    return { ...t, run_id };
+  };
+
+  test("a phase worker starts with the user's companions", async () => {
+    const t = await running();
+    await setRaw(t.home, "companions", ["ponytail", "rtk"]);
+    const out = await t.gw.hookSubagentStart({ hook_token: TOKEN, session_id: SID, agent_id: "a1", agent_type: "lo-phase-code" });
+    expect(ctxText(out)).toContain("ponytail, rtk");
+  });
+
+  test("a worker pulls at most 3 skill cards per phase, card text only, each logged", async () => {
+    const t = await running();
+    const PDF = "anthropics/skills/pdf";
+    const item = (await loadRegistry("registry/items")).items.get(PDF)!;
+    await saveCard(t.home, { ...newCard(item, "CARD TEXT for pdf", new Date()), verified: { at: "x", card: { passed: 1, of: 1 }, full: { passed: 1, of: 1 } } }, "---\n---\n");
+    const get = (): Promise<any> => t.gw.card({ run_id: t.run_id, phase: "p1", need: "I need to merge two PDF files" });
+    const first = await get();
+    expect(first.cards).toEqual([{ id: PDF, card: "CARD TEXT for pdf" }]);
+    expect(JSON.stringify(first)).not.toContain("SKILL.md");
+    const file = path.join(t.cwd, ".loadout", "runs", t.run_id, "run.json");
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    saved.phases[0].cards.push("a/b", "c/d");
+    fs.writeFileSync(file, JSON.stringify(saved));
+    expect((await get()).error.code).toBe("LO-404");
+    const why = JSON.stringify(await t.gw.why({}));
+    expect(why).toContain(PDF);
+    expect((await t.gw.card({ run_id: t.run_id, phase: "p9", need: "x" }) as any).error).toBeDefined();
+  });
+
+  test("a bound worker may ask for its own phase only", async () => {
+    const t = await running();
+    await t.gw.hookSubagentStart({ hook_token: TOKEN, session_id: SID, agent_id: "a1", agent_type: "lo-phase-code" });
+    const out: any = await t.gw.hookPreTool({ hook_token: TOKEN, session_id: SID, agent_id: "a1", agent_type: "lo-phase-code", tool_name: "mcp__loadout__loadout_card", tool_input: { run_id: t.run_id, phase: "p2", need: "x" }, cwd: t.cwd });
+    expect(JSON.stringify(out)).toContain("deny");
+  });
+});
+
+// SIMPLIFY §13: dev mode records one row per prompt; without it nothing extra is written.
+describe("dev mode", () => {
+  const rows = (home: string) => fs.readFileSync(path.join(home, "metrics", "dev.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const agent = (gw: Gateway, type: string) => gw.hookPreTool({ hook_token: TOKEN, session_id: SID, tool_name: "Agent", tool_use_id: `tu-${type}`, tool_input: { subagent_type: type, prompt: "look", description: "x" } });
+  const stop = (gw: Gateway) => gw.hookStop({ hook_token: TOKEN, session_id: SID });
+
+  test("a routed prompt gets one notice at the end of the turn and one row, with what each subagent got", async () => {
+    const t = await setup({ routing: "coding", env: { LOADOUT_DEV: "1" }, scout: async () => ({ value: plan([TDD]), costUsd: 0.004 }) as never });
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    await agent(t.gw, "general-purpose");
+    await agent(t.gw, "Explore");
+    const out = (await stop(t.gw)) as { systemMessage?: string };
+    expect(out.systemMessage).toContain("[loadout dev] routed");
+    expect(out.systemMessage).toContain("general-purpose got lo-obra-superpowers-test-driven-development");
+    expect(out.systemMessage).toContain("Explore got none");
+    expect(out.systemMessage).toContain("$0.0040");
+    expect(rows(t.home)).toHaveLength(1);
+    expect(rows(t.home)[0]).toMatchObject({ routed: true, items: [TDD], cost_usd: 0.004 });
+    expect(rows(t.home)[0].hook_ms).toBeGreaterThan(0);
+    expect(JSON.stringify(rows(t.home))).not.toContain("slugify");
+  });
+
+  test("a prompt that is not routed gets a row and no notice; the next prompt closes a turn that never stopped", async () => {
+    const t = await setup({ routing: "coding", env: { LOADOUT_DEV: "1" } });
+    await prompt(t.gw, "what is a monad, in a sentence or two please");
+    await prompt(t.gw, "and what is a functor, in a sentence or two please");
+    expect((await stop(t.gw) as { systemMessage?: string }).systemMessage).toBeUndefined();
+    expect(rows(t.home).map((r) => r.routed)).toEqual([false, false]);
+  });
+
+  test("without LOADOUT_DEV nothing is recorded", async () => {
+    const t = await setup({ routing: "coding", env: { LOADOUT_DEV: undefined as never } });
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    expect(await stop(t.gw)).toEqual({});
+    expect(fs.existsSync(path.join(t.home, "metrics"))).toBe(false);
+  });
+});
+
+describe("dev mode fails open", () => {
+  test("a session file that cannot be read never breaks the stop hook", async () => {
+    const t = await setup({ routing: "coding", env: { LOADOUT_DEV: "1" } });
+    await prompt(t.gw, TASK);
+    fs.rmSync(t.sessionFile());
+    fs.mkdirSync(t.sessionFile()); // reading it now throws
+    expect(await t.gw.hookStop({ hook_token: TOKEN, session_id: SID })).toEqual({});
+  });
+
+  test("a turn closed by the next prompt still records what was loaded", async () => {
+    const t = await setup({ routing: "coding", env: { LOADOUT_DEV: "1" }, scout: async () => ({ value: plan([TDD]), costUsd: 0.001 }) as never });
+    await prompt(t.gw, TASK);
+    await t.gw.route();
+    await prompt(t.gw, "thanks");
+    const first = JSON.parse(fs.readFileSync(path.join(t.home, "metrics", "dev.jsonl"), "utf8").split("\n")[0]!);
+    expect(first.items).toEqual([TDD]);
+    expect(first.prompt_hash).toBeUndefined();
   });
 });

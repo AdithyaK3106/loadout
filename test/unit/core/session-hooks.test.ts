@@ -86,7 +86,7 @@ describe("gc", () => {
 import { resumeSummary, runLine } from "../../../src/core/hooks/session";
 
 describe("slice 13: run summary after resume or compact", () => {
-  const run = (status: string, phases: [string, string][]) => ({ run_id: "r7f3k", status, phases: phases.map(([key, st]) => ({ key, status: st })) }) as any;
+  const run = (status: string, phases: [string, string][]) => ({ run_id: "r7f3k", status, updated_at: new Date().toISOString(), phases: phases.map(([key, st]) => ({ key, status: st })) }) as any;
   test("one line per state, none for finished runs", () => {
     expect(runLine(run("running", [["p1", "done"], ["p2", "running"], ["p3", "pending"]]))).toBe("[loadout] Run r7f3k in progress: p1 ✔, p2 running, p3 pending. Continue with mcp__loadout__loadout_next.");
     expect(runLine(run("awaiting_checkpoint", [["p1", "done"]]))).toContain("loadout_checkpoint");

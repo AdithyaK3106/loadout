@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type ActCtx, activateSkills, gcLinks, libraryDir, linkName, releaseSession } from "../../../src/core/activators/skills";
+import { libKey, validId } from "../../../src/core/types";
 import { LINK_NAME } from "../../../src/platform/links";
 
 const dirs: string[] = [];
@@ -79,5 +80,27 @@ describe("activateSkills", () => {
   test("missing library folder returns [] without throwing", async () => {
     const t = setup();
     expect(await activateSkills(["no/such-skill"], t.ctx("A"))).toEqual([]);
+  });
+});
+
+describe("one id rule (D)", () => {
+  test("libKey is collision-free and keeps names of ids that already worked", () => {
+    expect(libKey("a/b")).toBe("a__b");
+    expect(libKey("my_skill")).toBe("my_skill");
+    const ids = ["a/b", "a__b", "a_/b", "a/_b", "_a/b", "a_", "_a", "a__", "a/b/", "x_u", "x/u", "_ux", "skills/_shared/foo", "skills/__shared/foo"].filter(validId);
+    expect(new Set(ids.map(libKey)).size).toBe(ids.length);
+    expect(libKey("a__b")).not.toBe(libKey("a/b"));
+  });
+  test("ids with _ next to _ or / are accepted and activate", async () => {
+    const t = setup();
+    for (const id of ["skills/_shared/foo", "foo_/bar", "my__skill"]) {
+      expect(validId(id)).toBe(true);
+      fs.mkdirSync(libraryDir(t.home, id), { recursive: true });
+      fs.writeFileSync(path.join(libraryDir(t.home, id), "SKILL.md"), "---\nname: x\ndescription: d\n---\n");
+      const out = await activateSkills([id], t.ctx("A"));
+      expect(out, id).toHaveLength(1);
+      expect(fs.existsSync(out[0]!.path)).toBe(true);
+    }
+    for (const bad of ["", "a/../b", "a//b", "./a", "a b", "a/.."]) expect(validId(bad), bad).toBe(false);
   });
 });

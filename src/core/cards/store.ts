@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeFileAtomic } from "../../platform/fsx";
 import { libraryDir, linkName } from "../activators/skills";
-import type { RegistryItem } from "../types";
+import { libKey, type RegistryItem } from "../types";
 
 // DOGFOOD #44: a skill's short card replaces the full SKILL.md everywhere once a side-by-side test shows it does as well.
 // The full file stays in the library (hash checks, licenses, re-making the card) but is never loaded.
@@ -11,7 +11,7 @@ export interface Score { passed: number; of: number }
 export interface Card { id: string; commit: string; text: string; made_at: string; verified?: { at: string; card: Score; full: Score } }
 
 // Inside the library: links may only point there (WR-07). "_cards" cannot clash with an item folder (ids have no leading "_").
-export const cardDir = (home: string, id: string) => join(home, "library", "_cards", id.replaceAll("/", "__"));
+export const cardDir = (home: string, id: string) => join(home, "library", "_cards", libKey(id));
 const commitOf = (item: RegistryItem) => item.source?.commit ?? "";
 
 export async function loadCard(home: string, id: string): Promise<Card | undefined> {
@@ -24,7 +24,16 @@ export async function loadCard(home: string, id: string): Promise<Card | undefin
 }
 
 // A card is used only when it passed its test and was made from the skill's current upstream commit.
-export const passes = (c: Card) => !!c.verified && c.verified.card.passed >= c.verified.full.passed;
+// Missing or malformed scores never pass, and an untested card (nothing scored) never passes.
+export const passes = (c: Card) => {
+  const v = c.verified;
+  return typeof v?.card?.passed === "number" && typeof v.full?.passed === "number" && typeof v.full.of === "number" && v.full.of > 0 && v.card.passed >= v.full.passed;
+};
+// The skill's own front-matter description; a block scalar (`>`, `|`) or nothing falls back to the registry summary.
+export const descriptionOf = (md: string, fallback: string) => {
+  const v = /^description:[ \t]*(.+)$/m.exec(/^---\r?\n([\s\S]*?)\r?\n---/.exec(md)?.[1] ?? "")?.[1]?.trim().replace(/^["']|["']$/g, "");
+  return !v || /^[>|][+-]?$/.test(v) ? fallback : v;
+};
 export async function readyCard(home: string, item: RegistryItem): Promise<Card | undefined> {
   const c = await loadCard(home, item.id);
   return c && c.commit === commitOf(item) && passes(c) ? c : undefined;
@@ -56,8 +65,7 @@ export async function seedCards(home: string, items: Map<string, RegistryItem>, 
     const full = join(libraryDir(home, item.id), "SKILL.md");
     const text = await readFile(full, "utf8").catch(() => undefined);
     if (!text) continue; // the library copy comes first (loadout library sync)
-    const description = /^description:\s*(.+)$/m.exec(text)?.[1]?.replace(/^["']|["']$/g, "") ?? item.summary;
-    await saveCard(home, c, skillMd(linkName(item.id), description, c, full));
+    await saveCard(home, c, skillMd(linkName(item.id), descriptionOf(text, item.summary), c, full));
     done.push(item.id);
   }
   return done;

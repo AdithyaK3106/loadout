@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { waitFor } from "../../helpers/wait";
 import { newer, rollback, selfUpdate, type UpdateOpts } from "../../../src/core/update";
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -81,10 +82,16 @@ test("a new binary that does not run is never installed; a failing install puts 
   publish("v1.1.0", "new-binary");
   const a = install({ run: async () => ({ code: 1, stdout: "" }) });
   await expect(selfUpdate(a.o)).rejects.toThrow("does not run");
-  await Bun.sleep(50);
+  await waitFor(() => a.read() === "old-binary", 5000, "rollback of a");
   expect(a.read()).toBe("old-binary");
   const b = install({ run: async (_b, args) => (args[0] === "version" ? { code: 0, stdout: "loadout v1.1.0\n" } : { code: 1, stdout: "" }) });
   await expect(selfUpdate(b.o)).rejects.toThrow("rolled back");
-  await Bun.sleep(100);
+  await waitFor(() => b.read() === "old-binary", 5000, "rollback of b");
   expect(b.read()).toBe("old-binary");
+});
+
+test("A9: a prerelease with path characters is not a version", async () => {
+  await expect(selfUpdate({ version: "1.0.0-/../../x" } as UpdateOpts)).rejects.toThrow(/release key|not a version/);
+  expect(newer("1.0.0-/../x", "0.9.0")).toBe(false);
+  expect(newer("1.0.0-beta.2", "1.0.0-beta.1")).toBe(true);
 });

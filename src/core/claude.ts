@@ -8,7 +8,7 @@ const PROVIDER = /^(CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY)|ANTHROPIC_BASE_URL)
 const clean = (s: string, n: number) => s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 
 export interface ClaudeOpts { os?: Os; bin?: string; timeoutMs?: number; model: string; budgetUsd: number; system?: string }
-export type ClaudeOut<T> = { value: T; costUsd: number } | { why: string };
+export type ClaudeOut<T> = { value: T; costUsd: number } | { why: string; costUsd?: number };
 
 export async function claudeJson<T>(input: string, schema: object, o: ClaudeOpts): Promise<ClaudeOut<T>> {
   const os = o.os ?? realOs();
@@ -39,7 +39,7 @@ export async function claudeJson<T>(input: string, schema: object, o: ClaudeOpts
       clearTimeout(timer);
       try {
         const r = JSON.parse(out) as { structured_output?: T; is_error?: boolean; total_cost_usd?: number; result?: unknown };
-        resolve(!r.is_error && r.structured_output && typeof r.structured_output === "object" ? { value: r.structured_output, costUsd: r.total_cost_usd ?? 0 } : { why: `no structured answer (${clean(String(r.result ?? err), 120)})` });
+        resolve(!r.is_error && r.structured_output && typeof r.structured_output === "object" ? { value: r.structured_output, costUsd: r.total_cost_usd ?? 0 } : { why: `no structured answer (${clean(String(r.result ?? err), 120)})`, ...(r.total_cost_usd ? { costUsd: r.total_cost_usd } : {}) });
       } catch {
         resolve({ why: `not json: ${clean(out || err, 120)}` });
       }

@@ -76,12 +76,14 @@ async function outer(cmd: string[]): Promise<never> {
   const tmp = mkdtempSync(join(tmpdir(), "loadout-keyring-"));
   mkdirSync(join(tmp, "data"), { mode: 0o700 });
   mkdirSync(join(tmp, "run"), { mode: 0o700 });
+  mkdirSync(join(tmp, "home"), { mode: 0o700 });
   const { GNOME_KEYRING_CONTROL: _drop, ...base } = process.env;
   const env = {
     ...base,
     PATH: `${dirname(tool!)}${delimiter}${process.env.PATH ?? ""}`,
     XDG_DATA_HOME: join(tmp, "data"),
     XDG_RUNTIME_DIR: join(tmp, "run"),
+    HOME: join(tmp, "home"), // the child never sees the real home; only the tool cache and the guard above read it
     LOADOUT_PRIVATE_KEYRING: "1",
     LOADOUT_STOCK_PATH: process.env.PATH ?? "",
     LOADOUT_STOCK_DBUS: process.env.DBUS_SESSION_BUS_ADDRESS ?? "",

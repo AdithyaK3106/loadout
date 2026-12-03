@@ -13,7 +13,6 @@ describe("resolvePaths", () => {
       config: "/home/u/.config/loadout",
       claude: "/home/u/.claude",
       project: "/w",
-      bin: "/home/u/.local/bin/loadout",
     });
   });
   test("linux XDG overrides", () => {
@@ -36,7 +35,6 @@ describe("resolvePaths", () => {
     const r = resolvePaths(mac());
     expect(r.home).toBe("/Users/u/Library/Application Support/loadout");
     expect(r.config).toBe("/Users/u/Library/Application Support/loadout/config");
-    expect(r.bin).toBe("/Users/u/.local/bin/loadout");
     expect(r.claude).toBe("/Users/u/.claude");
   });
   test("win32 with spaces in USERPROFILE", () => {
@@ -46,7 +44,6 @@ describe("resolvePaths", () => {
     expect(r).toEqual({
       home: `${J}\\AppData\\Local\\loadout`,
       config: `${J}\\AppData\\Roaming\\loadout`,
-      bin: `${J}\\AppData\\Local\\Programs\\loadout\\loadout.exe`,
       claude: `${J}\\.claude`,
       project: "C:\\work",
     });
@@ -65,7 +62,6 @@ describe("resolvePaths", () => {
       expect(r.home).toBe("/lo");
       expect(r.config).toBe("/lo/config");
     }
-    expect(resolvePaths(lin({ LOADOUT_HOME: "/lo" })).bin).toBe("/home/u/.local/bin/loadout");
   });
   test("LOADOUT_HOME on win32", () => {
     const r = resolvePaths(win({ LOADOUT_HOME: "D:\\lo", USERPROFILE: J }));

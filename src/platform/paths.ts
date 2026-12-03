@@ -24,7 +24,6 @@ export interface PlatformPaths {
   config: string;
   claude: string;
   project: string;
-  bin: string;
 }
 
 // shortcut: no \\?\ long-path or UNC handling, upgrade when a user hits a path over 260 chars or a network home
@@ -62,7 +61,6 @@ export function resolvePaths(os: Os = realOs()): PlatformPaths {
     config,
     claude: env("CLAUDE_CONFIG_DIR") ?? p.join(user, ".claude"),
     project: env("CLAUDE_PROJECT_DIR") ?? os.cwd,
-    bin: win ? p.join(localApp, "Programs", "loadout", "loadout.exe") : p.join(user, ".local", "bin", "loadout"),
   };
 }
 

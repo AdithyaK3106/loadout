@@ -3,11 +3,10 @@ import { join } from "node:path";
 import { LoadoutError } from "../../platform/errors";
 import { hashSource, itemSource } from "../registry/lock";
 import type { Registry } from "../types";
-import { installContent, libKey, libraryJson, record } from "./fetch";
+import { MAX_LICENSE, installContent, libKey, libraryJson, record } from "./fetch";
 import { readArchive, writeTar, zstdPack } from "./tar";
 
 const key = libKey;
-const MAX_LICENSE = 256 * 1024; // license text is metadata the pin cannot vouch for, so it is capped
 const MAX_BUNDLE = { maxBytes: 200 * 1024 * 1024, maxEntries: 20000 };
 
 export interface Manifest { schema_version: 1; created_at: string; items: Record<string, { sha256: string; commit: string; license: string }> }
@@ -53,15 +52,16 @@ export async function exportBundle(home: string, reg: Registry, file: string): P
         skipped.push({ id: item.id, reason: "content changed during export" });
         continue;
       }
-      const size = got.files.reduce((n, c) => n + c.data.length, 0);
-      if (total + size > MAX_BUNDLE.maxBytes || count + got.files.length > MAX_BUNDLE.maxEntries) {
+      const lic = await readFile(join(home, "library", "licenses", key(item.id))).catch(() => undefined);
+      // The 200 MB cap applies to the unpacked tar, so count each file's 512-byte header and padding too; 1 MB is left for the manifest and end blocks.
+      const size = got.files.reduce((n, c) => n + 512 + Math.ceil(c.data.length / 512) * 512, 0) + (lic ? 512 + Math.ceil(lic.length / 512) * 512 : 0);
+      if (total + size > MAX_BUNDLE.maxBytes - 1024 * 1024 || count + got.files.length > MAX_BUNDLE.maxEntries) {
         skipped.push({ id: item.id, reason: "bundle size limit reached (import would refuse it)" });
         continue;
       }
       total += size;
       count += got.files.length + 2;
       for (const c of got.files) files.push({ path: c.rel ? `items/${key(item.id)}/${c.rel}` : `items/${key(item.id)}`, data: c.data, mode: c.mode & 0o777 });
-      const lic = await readFile(join(home, "library", "licenses", key(item.id))).catch(() => undefined);
       if (lic) files.push({ path: `licenses/${key(item.id)}`, data: lic });
       manifest.items[item.id] = { sha256: item.source.sha256, commit: item.source.commit, license: item.source.license };
     }
@@ -100,7 +100,7 @@ export async function importBundle(home: string, reg: Registry, file: string): P
   const byKey = new Map<string, typeof entries>();
   for (const e of entries) {
     const m = /^(?:items|licenses)\/([^/]+)/.exec(e.path);
-    if (m) byKey.set(m[1]!, [...(byKey.get(m[1]!) ?? []), e]);
+    if (m) (byKey.get(m[1]!) ?? byKey.set(m[1]!, []).get(m[1]!)!).push(e);
   }
   const out: { id: string; status: ImportStatus; reason?: string }[] = [];
   for (const [id, m] of Object.entries(manifest.items)) {

@@ -1,6 +1,6 @@
 import { LoadoutError } from "./errors";
 import { randomBytes } from "node:crypto";
-import { appendFile, copyFile, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { appendFile, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 
 export interface FsxDeps {
@@ -59,21 +59,14 @@ export async function writeFileAtomic(file: string, data: string, deps: FsxDeps 
   }
 }
 
-async function parses(file: string): Promise<boolean> {
-  try {
-    JSON.parse(await readFile(file, "utf8"));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function writeJsonAtomic(file: string, value: unknown, deps: FsxDeps = fsxDeps): Promise<void> {
   // JSON.stringify gives undefined (not text) for undefined/functions: check before rotating .bak.
   const text = JSON.stringify(value, null, 2);
   if (text === undefined) throw new TypeError(`writeJsonAtomic: value for ${file} is not JSON-serializable`);
   // Only a parseable main becomes the .bak: a corrupt main must never replace the last good copy.
-  if (await parses(file)) await copyFile(file, `${file}.bak`);
+  // One read feeds both the check and the .bak, and the .bak is written atomically too.
+  const prev = await readFile(file, "utf8").catch(() => undefined);
+  if (prev !== undefined && (() => { try { return JSON.parse(prev), true; } catch { return false; } })()) await writeFileAtomic(`${file}.bak`, prev, deps, (await stat(file)).mode & 0o777); // a new .bak takes the main file's mode
   await writeFileAtomic(file, `${text}\n`, deps);
 }
 

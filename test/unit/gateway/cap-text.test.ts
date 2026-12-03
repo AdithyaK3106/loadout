@@ -28,3 +28,34 @@ test("DOGFOOD #80: structuredContent over the cap is dropped; with no text besid
   const small = { content: [], structuredContent: { a: 1 } };
   expect(capText(small, 1000)).toEqual({ res: small, cut: 0 });
 });
+
+test("D4: an embedded resource's text over the cap becomes a placeholder; a real-size image is kept whole", () => {
+  const shot = "x".repeat(300_000); // a normal screenshot is far over the text cap
+  const r = { content: [{ type: "image", data: shot }, { type: "audio", data: "a".repeat(5000) }, { type: "resource", resource: { uri: "u", text: "y".repeat(5000) } }, { type: "resource", resource: { uri: "v", text: "ok" } }] };
+  const { res, cut } = capText(r, 1000);
+  const c = res.content as any[];
+  expect(cut).toBe(5000);
+  expect(c[0]).toEqual({ type: "image", data: shot });
+  expect(c[1].data.length).toBe(5000);
+  expect(c[2].text).toContain("5000 characters dropped");
+  expect(c[3].resource.text).toBe("ok");
+});
+
+test("an image over the separate binary limit is still replaced by a placeholder", () => {
+  const { res, cut } = capText({ content: [{ type: "image", data: "x".repeat(3_000_000) }] }, 1000);
+  expect(cut).toBe(3_000_000);
+  expect((res.content as any[])[0].text).toContain("dropped");
+});
+
+test("resources share the text budget and binary data shares one total", () => {
+  const items = Array.from({ length: 10 }, (_, i) => ({ type: "resource", resource: { uri: `u${i}`, text: "r".repeat(7900) } }));
+  const { res, cut } = capText({ content: items }, 8000);
+  const c = res.content as any[];
+  expect(c.filter((x) => x.type === "resource").length).toBe(1);
+  expect(cut).toBe(9 * 7900);
+  expect(c.at(-1).text).toContain(`${9 * 7900} of ${10 * 7900} characters cut`);
+  const imgs = capText({ content: [{ type: "image", data: "x".repeat(1_500_000) }, { type: "image", data: "y".repeat(1_500_000) }] }, 1000);
+  expect((imgs.res.content as any[])[0].data.length).toBe(1_500_000);
+  expect((imgs.res.content as any[])[1].text).toContain("dropped");
+  expect(imgs.cut).toBe(1_500_000);
+});

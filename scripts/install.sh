@@ -47,10 +47,17 @@ if [ "$VERSION" = latest ]; then URL="$BASE/latest/download"; else URL="$BASE/do
 name="loadout-$target"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/loadout-install.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT INT TERM
+# EXIT does the cleanup; a signal only has to turn into an exit (a bare cleanup trap would carry on after Ctrl-C).
+trap 'rm -rf "$tmp"; rm -f "$DIR/.loadout.$$"' EXIT
+trap 'exit 130' INT TERM
 
 fetch() { # url, output file
-  if have curl; then curl -fsSL --retry 2 -o "$2" "$1"
+  if have curl; then
+    # An https base may not be downgraded by a redirect; a custom http:// base (a mirror, a test) is the user's own choice.
+    case "$BASE" in
+      https://*) curl -fsSL --retry 2 --proto '=https' --tlsv1.2 -o "$2" "$1" ;;
+      *) curl -fsSL --retry 2 -o "$2" "$1" ;;
+    esac
   elif have wget; then wget -q -O "$2" "$1"
   else die "need curl or wget"
   fi
@@ -70,20 +77,28 @@ fi
 say "checksum ok"
 
 mkdir -p "$DIR"
-chmod 755 "$tmp/$name"
-mv -f "$tmp/$name" "$DIR/loadout"
+# Staged inside $DIR: a rename within one filesystem is atomic, a move from $TMPDIR may be a copy.
+cp "$tmp/$name" "$DIR/.loadout.$$"
+chmod 755 "$DIR/.loadout.$$"
+mv -f "$DIR/.loadout.$$" "$DIR/loadout"
 say "installed $DIR/loadout"
 
 case ":$PATH:" in
   *":$DIR:"*) ;;
   *)
     if [ "$MODIFY_PATH" = 1 ]; then
+      changed=0
+      seen=0
       for rc in "$HOME/.profile" "$HOME/.zshrc" "$HOME/.bashrc"; do
         [ -f "$rc" ] || continue
+        if grep -qs "loadout installer" "$rc"; then seen=1; continue; fi
         # shellcheck disable=SC2016  # the literal $PATH is meant for the profile file
-        grep -qs "loadout installer" "$rc" || printf '\n# added by the loadout installer\nexport PATH="%s:$PATH"\n' "$DIR" >> "$rc"
+        printf '\n# added by the loadout installer\nexport PATH="%s:$PATH"\n' "$DIR" >> "$rc" && changed=1
       done
-      say "added $DIR to PATH in your shell profile; open a new terminal"
+      if [ "$changed" = 1 ]; then say "added $DIR to PATH in your shell profile; open a new terminal"
+      elif [ "$seen" = 1 ]; then say "$DIR is already in your shell profile; open a new terminal"
+      else say "no shell profile found to edit: add $DIR to your PATH to run 'loadout'"
+      fi
     else
       say "add $DIR to your PATH to run 'loadout'"
     fi

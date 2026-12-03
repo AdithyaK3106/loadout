@@ -1,9 +1,9 @@
-import type { PhaseKind, Registry } from "../types";
+import { RISKS, type PhaseKind, type Registry } from "../types";
 
 // ARCH §7.8. The process pieces a profile attaches to each phase kind. Only pieces that exist in the registry are used.
 export type Profile = "quick" | "standard" | "strict" | "spec";
 export const PROFILES: readonly Profile[] = ["quick", "standard", "strict", "spec"];
-const RISKY = new Set(["auth", "payments", "migration", "deletion", "security", "data-loss"]);
+const RISKY = new Set<string>(RISKS);
 const SP = (n: string) => `obra/superpowers/${n}`;
 const VERIFY = SP("verification-before-completion");
 

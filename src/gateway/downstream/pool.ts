@@ -4,14 +4,14 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { ErrorCode, McpError, ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { LoadoutError } from "../../platform/errors";
 
-// A server may echo a request header (a token) in an error; that text reaches the model, so header values are cut from it.
+// A server may echo a request header (a token) in an error; that text reaches the model, so header values and env values (secrets) are cut from it.
 const reason = (e: unknown, spec: ServerSpec) =>
-  Object.values(spec.headers ?? {}).flatMap((v) => [v, ...v.split(/\s+/)]).filter((v) => v.length >= 8)
+  [...Object.values(spec.headers ?? {}).flatMap((v) => [v, ...v.split(/\s+/).filter((x) => x.length >= 8)]), ...Object.values(spec.env).filter((v) => v.length >= 8)].filter(Boolean)
     .reduce((t, v) => t.replaceAll(v, "[redacted]"), String((e as Error)?.message ?? e).split("\n")[0]!).slice(0, 300);
 
 // ARCH §7.12: downstream MCP servers started on first use, a few at a time, stopped when idle, restarted a limited number of times.
 export interface ServerSpec { command?: string; url?: string; headers?: Record<string, string>; args: string[]; env: Record<string, string>; risk: "read" | "write" }
-export interface PoolOpts { max?: number; idleMs?: number; callTimeoutMs?: number; startTimeoutMs?: number; now?: () => number }
+export interface PoolOpts { max?: number; idleMs?: number; callTimeoutMs?: number; startTimeoutMs?: number; now?: () => number; version?: string }
 export interface ToolInfo { name: string; description?: string; inputSchema: unknown; annotations?: { readOnlyHint?: boolean } }
 
 interface Live { client: Client; transport: StdioClientTransport | StreamableHTTPClientTransport; lastUsed: number; busy: number; tools?: ToolInfo[] }
@@ -31,6 +31,7 @@ export class Pool {
   private callMs: number;
   private startMs: number;
   private now: () => number;
+  private version: string;
 
   constructor(o: PoolOpts = {}) {
     this.max = o.max ?? 4;
@@ -38,6 +39,7 @@ export class Pool {
     this.callMs = o.callTimeoutMs ?? 120_000;
     this.startMs = o.startTimeoutMs ?? 30_000;
     this.now = o.now ?? Date.now;
+    this.version = o.version ?? "dev";
     this.timer = setInterval(() => void this.sweep(), Math.max(50, Math.min(this.idleMs / 2, 30_000)));
     this.timer.unref?.();
   }
@@ -45,7 +47,7 @@ export class Pool {
   running = () => [...this.live.keys()];
 
   private async sweep(): Promise<void> {
-    for (const [id, l] of this.live) if (this.now() - l.lastUsed > this.idleMs) await this.stop(id);
+    for (const [id, l] of this.live) if (l.busy === 0 && this.now() - l.lastUsed > this.idleMs) await this.stop(id);
   }
 
   private noteCrash(id: string): void {
@@ -68,7 +70,7 @@ export class Pool {
     const transport = spec.url
       ? new StreamableHTTPClientTransport(new URL(spec.url), { requestInit: { headers: spec.headers, redirect: "error" } })
       : new StdioClientTransport({ command: spec.command!, args: spec.args, env: { ...getDefaultEnvironment(), ...passed, ...spec.env }, stderr: "ignore" });
-    const client = new Client({ name: "loadout", version: "0.2.1" });
+    const client = new Client({ name: "loadout", version: this.version });
     const l: Live = { client, transport, lastUsed: this.now(), busy: 0 };
     transport.onclose = () => {
       if (this.live.get(id) === l) {
@@ -141,11 +143,18 @@ export class Pool {
   }
 
   async stop(id: string): Promise<void> {
+    // A server still starting is closed once it is up; never wait here: callers sit in a serialized hook chain.
+    const st = this.starting.get(id);
+    if (st) {
+      void st.then(() => this.stop(id), () => {});
+      return;
+    }
     const l = this.live.get(id);
     this.live.delete(id);
     if (l) {
       this.stopping.add(l); // closing on purpose is not a crash
       await l.client.close().catch(() => {});
+      this.stopping.delete(l);
     }
   }
 

@@ -3,6 +3,9 @@ import { pidAlive as alive } from "../platform/proc";
 import { killTree, startProcess } from "../platform/spawn";
 import { detectCharset } from "../platform/term";
 import { isOff, readControls } from "./controls";
+import { loadSettings } from "./settings";
+import { hookLine } from "./start-check";
+import { capState, readLedger } from "./spend";
 import { loadSession, type SessionState } from "./state/session";
 
 const MAX = 120;
@@ -11,7 +14,7 @@ const short = (id: string) => id.split("/").pop()!;
 const pct = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? `${Math.round(v)}%` : undefined);
 
 // Segments are dropped from the right until the line fits (§8.11). "lo" itself is never dropped.
-export function renderStatus(input: unknown, s: SessionState | undefined, o: { ascii: boolean; alive: (pid: number) => boolean }): string {
+export function renderStatus(input: unknown, s: SessionState | undefined, o: { ascii: boolean; alive: (pid: number) => boolean; spend?: { spent: number; hit: boolean }; broken?: boolean }): string {
   const i = (input ?? {}) as { context_window?: { used_percentage?: unknown }; rate_limits?: { five_hour?: { used_percentage?: unknown } } };
   const sep = o.ascii ? " | " : " │ ";
   const warn = o.ascii ? "!" : "⚠";
@@ -21,9 +24,12 @@ export function renderStatus(input: unknown, s: SessionState | undefined, o: { a
   const p = s?.last_plan;
   const names = s ? [...s.active.skills, ...(s.active.agents ?? []), ...(s.active.modes ?? [])].map(short) : [];
   seg.push(p ? p.tier : s?.needs_scout ? "routing" : "idle");
+  if (o.broken) seg.push("needs repair");
   if (names.length) seg.push(names.length > 3 ? `${names.slice(0, 3).join(" · ")} +${names.length - 3}` : names.join(" · "));
   const issue = p?.fallback ? "scout fallback" : p?.warnings.some((w) => w.startsWith("integrity")) ? "integrity" : undefined;
   if (issue) seg.push(`${warn} ${issue}`);
+  if (o.spend?.hit) seg.push("paused: spend cap");
+  if (o.spend) seg.push(`$${o.spend.spent.toFixed(2)} this month`);
   if (usage) seg.push(usage);
   let line = `lo ${seg.join(sep)}`;
   while (line.length > MAX && seg.length > 1) {
@@ -61,6 +67,11 @@ export async function runWrapped(cmd: string, stdin: string, os: Os = realOs(), 
   });
 }
 
+async function monthSpend(home: string) {
+  const [ledger, { settings }] = await Promise.all([readLedger(home), loadSettings(home)]);
+  return capState(ledger, settings.spend_cap);
+}
+
 // Never throws: any failure prints "lo ?".
 export async function statusline(args: string[], stdin: string, os: Os = realOs()): Promise<string> {
   try {
@@ -82,7 +93,10 @@ export async function statusline(args: string[], stdin: string, os: Os = realOs(
       s = loaded && loaded.gateway_pid !== 0 ? loaded : undefined;
     }
     const off = isOff(await controlsP, project);
-    const ours = off ? "lo off" : renderStatus(input, s, { ascii: detectCharset(os) === "ascii", alive });
+    // File reads only: a broken ledger or config just leaves the spend off the line.
+    const spend = off ? undefined : await monthSpend(home).catch(() => undefined);
+    const broken = !off && !!(await hookLine(os));
+    const ours = off ? "lo off" : renderStatus(input, s, { ascii: detectCharset(os) === "ascii", alive, broken, ...(spend ? { spend } : {}) });
     const theirs = await wrapped;
     return theirs ? `${theirs} ${ours}` : ours;
   } catch {

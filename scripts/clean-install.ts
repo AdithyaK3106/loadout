@@ -53,7 +53,10 @@ try {
   await run([bin, "library", "sync"]);
   await run([bin, "registry", "build"]);
   await run([bin, "doctor"]); // exits 1 on any FAIL
-  await run([bin, "uninstall"]);
+  delete env.CLAUDECODE; // a human is uninstalling here, also when this runs from inside an agent
+  delete env.AI_AGENT;
+  await run([bin, "uninstall", "--keep-data", "--yes"]);
+  await run([bin, "doctor", "--uninstalled"]);
   const settings = await readFile(join(dir("cfg"), "settings.json"), "utf8").catch(() => "");
   const registered = await readFile(join(dir("cfg"), ".claude.json"), "utf8").catch(() => "{}");
   if (/_hook_|loadout/i.test(settings)) throw new Error(`uninstall left settings behind: ${settings.slice(0, 400)}`);

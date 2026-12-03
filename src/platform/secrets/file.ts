@@ -4,6 +4,7 @@ import { LoadoutError } from "../errors";
 import { writeFileAtomic } from "../fsx";
 import { withLock } from "../locks";
 import { resolvePaths } from "../paths";
+import { system32 } from "../spawn";
 import { type Backend, KEY_RE, type SecretsDeps } from "./index";
 
 const enoent = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
@@ -62,7 +63,7 @@ export function fileBackend(deps: SecretsDeps): Backend {
     return domain ? `${domain}\\${user}` : user;
   }
   async function acl(p: string, perm: string): Promise<void> {
-    const r = await deps.run("icacls", [p, "/inheritance:r", "/grant:r", `${grantFor()}:${perm}`], { input: "", os: deps.os, timeoutMs: deps.timeoutMs });
+    const r = await deps.run(system32(deps.os.env, "icacls.exe"), [p, "/inheritance:r", "/grant:r", `${grantFor()}:${perm}`], { input: "", os: deps.os, timeoutMs: deps.timeoutMs });
     if (r.code !== 0) throw new LoadoutError("LO-505", "icacls failed on the secrets.env path", { backend: "file", code: r.code });
   }
 
@@ -79,9 +80,9 @@ export function fileBackend(deps: SecretsDeps): Backend {
 
   async function read(): Promise<Map<string, string>> {
     await tighten(file);
-    await tighten(bak);
     const main = await tryParse(file);
     if (main instanceof Map) return main;
+    await tighten(bak); // only needed when the .bak is about to be read (one icacls per get on Windows, not two)
     const b = await tryParse(bak);
     if (b instanceof Map) return b;
     if (main === "missing" && b === "missing") return new Map();

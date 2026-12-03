@@ -6,7 +6,8 @@ import { gcLinks, releaseSession } from "../activators/skills";
 import { pruneEvents } from "../events";
 import { SID_RE } from "../ids";
 import { contextOut } from "../hookio";
-import { newNotice } from "../add/seen";
+import { startLine } from "../start-check";
+import { updateNotice } from "../update-notice";
 import { pidAlive as alive } from "../../platform/proc";
 import { loadRun, type Run } from "../runs/store";
 import { loadSession } from "../state/session";
@@ -48,19 +49,22 @@ export async function resumeSummary(stdin: string, os: Os = realOs()): Promise<s
 
 export function runLine(run: Run, now = Date.now()): string | undefined {
   if (!["phase1", "awaiting_checkpoint", "running", "paused"].includes(run.status)) return undefined;
-  if (run.status !== "paused" && now - Date.parse(run.updated_at) > 30 * 60_000 && !(run.status === "awaiting_checkpoint" && now - Date.parse(run.updated_at) < 24 * 3_600_000)) return undefined; // abandoned: not advertised
+  const at = Date.parse(run.updated_at);
+  if (run.status !== "paused" && (!Number.isFinite(at) || now - Date.parse(run.updated_at) > 30 * 60_000 && !(run.status === "awaiting_checkpoint" && now - at < 24 * 3_600_000))) return undefined; // abandoned: not advertised
   const mark = (p: Run["phases"][number]) => `${p.key} ${p.status === "done" ? "✔" : p.status}`;
   const next = { phase1: "Finish phase 1 here, then call mcp__loadout__loadout_checkpoint.", awaiting_checkpoint: "The plan awaits the user's decision: call mcp__loadout__loadout_checkpoint.", running: "Continue with mcp__loadout__loadout_next.", paused: "Paused: call mcp__loadout__loadout_resume to continue." }[run.status as "phase1" | "awaiting_checkpoint" | "running" | "paused"];
   return `[loadout] Run ${run.run_id} in progress: ${run.phases.map(mark).join(", ")}. ${next}`;
 }
 
 // SessionStart output: the run summary on resume/compact, the bootstrap line on startup/clear.
-export async function sessionStartOut(stdin: string, os: Os = realOs()): Promise<string> {
+export async function sessionStartOut(stdin: string, os: Os = realOs(), version?: string): Promise<string> {
   const r = await resumeSummary(stdin, os);
   if (r !== "{}") return r;
   const base = sessionStart(stdin);
   if (parse(stdin).source !== "startup") return base;
-  const notice = await newNotice(os);
+  // A repair line comes first; the update notice waits for a session with nothing to repair.
+  const broken = await startLine(os);
+  const notice = broken ?? (version ? await updateNotice(os, version) : undefined);
   return notice ? JSON.stringify(contextOut("SessionStart", `${BOOTSTRAP}\n${notice}`)) : base;
 }
 
@@ -93,8 +97,9 @@ export async function gc(o: { os?: Os; dryRun?: boolean; now?: number } = {}): P
     const sid = f.slice(0, -5);
     const age = (o.now ?? Date.now()) - ((await stat(file).catch(() => undefined))?.mtimeMs ?? Date.now());
     if (age < 7 * 86_400_000 || !SID_RE.test(sid)) continue;
-    const s = await loadSession(home, sid, "", 0).catch(() => undefined);
-    if (s && s.gateway_pid !== 0 && !alive(s.gateway_pid)) {
+    // pid -1 is the blank state loadSession returns for a missing or invalid file: those go too (after 7 days).
+    const s = await loadSession(home, sid, "", -1).catch(() => undefined);
+    if (s && (s.gateway_pid === -1 || (s.gateway_pid !== 0 && !alive(s.gateway_pid)))) {
       out.push(`${o.dryRun ? "would remove" : "removed"} session ${sid}`);
       if (!o.dryRun) await Promise.all([rm(file, { force: true }), rm(`${file}.bak`, { force: true })]);
     }

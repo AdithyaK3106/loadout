@@ -61,7 +61,7 @@ describe("requirements", () => {
   });
   test("community items need trust", async () => {
     const c = item({ trust: "community" });
-    expect(await unmet(c, env())).toContain('loadout trust a/b');
+    expect(await unmet(c, env())).toContain('loadout ai add --from');
     expect(await unmet(c, env({ trusted: ["a/b"] }))).toBeUndefined();
   });
   test("bad requires entries are rejected by the schema", () => {
@@ -83,4 +83,10 @@ describe("review fixes", () => {
     expect(isOff(await readControls(h2), "/work/other")).toBe(false);
     expect(isOff(await readControls(h2), "/work/app2")).toBe(false);
   });
+});
+
+test("A5: a project folder named ..foo inside an off project is still off", () => {
+  const c = { off: { global: false, projects: ["/p"] }, pins: { global: [], projects: {} }, trusted: [] };
+  expect(isOff(c, "/p/..foo")).toBe(true);
+  expect(isOff(c, "/q")).toBe(false);
 });

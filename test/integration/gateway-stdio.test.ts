@@ -1,3 +1,4 @@
+import { manifestFile } from "../../src/core/install/install";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,8 +55,10 @@ async function waitGone(p: string) {
 test("full loop over stdio: route, scout, submit, summary, release on stdin close", async () => {
   const { home, claude } = sandbox();
   const { client, call } = await connect(home, claude);
-  const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  expect(names).toEqual(["_hook_post_tool", "_hook_post_tool_failure", "_hook_pre_tool", "_hook_prompt", "_hook_stop", "_hook_subagent_start", "_hook_subagent_stop", "loadout_activate", "loadout_call", "loadout_checkpoint", "loadout_deactivate", "loadout_describe", "loadout_find", "loadout_next", "loadout_pause", "loadout_phase_result", "loadout_plan_submit", "loadout_request", "loadout_resume", "loadout_run_decide", "loadout_scout_context", "loadout_status", "loadout_why"]);
+  const tools = (await client.listTools()).tools;
+  expect(tools.find((t) => t.name === "loadout_route")?._meta).toEqual({ "anthropic/alwaysLoad": true });
+  const names = tools.map((t) => t.name).sort();
+  expect(names).toEqual(["_hook_post_tool", "_hook_post_tool_failure", "_hook_pre_tool", "_hook_prompt", "_hook_stop", "_hook_subagent_start", "_hook_subagent_stop", "loadout_activate", "loadout_call", "loadout_card", "loadout_checkpoint", "loadout_deactivate", "loadout_describe", "loadout_find", "loadout_next", "loadout_pause", "loadout_phase_result", "loadout_plan_submit", "loadout_request", "loadout_resume", "loadout_route", "loadout_run_decide", "loadout_scout_context", "loadout_status", "loadout_why"]);
   expect(fs.existsSync(join(claude, "skills"))).toBe(true);
 
   expect(await call("_hook_prompt", { hook_token: "bad", session_id: SID, prompt: "Add a pytest test with tdd for slugify" })).toEqual({});
@@ -108,7 +111,9 @@ test.skipIf(process.platform === "win32")("release on SIGTERM with stdin still o
 test("degraded mode: init failure keeps the server up and fails open", async () => {
   const { home, claude } = sandbox();
   const { client, call } = await connect(home, claude, { LOADOUT_LEXICON_FILE: join(home, "nope.yaml") });
-  const names = (await client.listTools()).tools.map((t) => t.name).sort();
+  const tools = (await client.listTools()).tools;
+  expect(tools.find((t) => t.name === "loadout_route")?._meta).toEqual({ "anthropic/alwaysLoad": true });
+  const names = tools.map((t) => t.name).sort();
   expect(names).toContain("_hook_prompt");
   expect(await call("_hook_prompt", { hook_token: TOKEN, session_id: SID, prompt: "Add a pytest test with tdd for slugify" })).toEqual({});
   expect(await call("_hook_pre_tool", { hook_token: TOKEN, session_id: SID, tool_name: "Bash" })).toEqual({});
@@ -168,3 +173,16 @@ test("cli: version and usage", async () => {
   expect(v.stdout.toString()).toMatch(/^loadout /);
   expect(Bun.spawnSync([bin, "nope"]).exitCode).toBe(2);
 });
+
+// SIMPLIFY §11 backstop: if the hooks are gone nothing else runs, so the gateway says it on connect and on loadout_status.
+test("a broken hook set is named in the server instructions and on loadout_status", async () => {
+  const { home, claude } = sandbox();
+  fs.mkdirSync(join(home, "state"), { recursive: true });
+  fs.writeFileSync(manifestFile(home), JSON.stringify({ schema_version: 1, installed_at: "2026-12-01", changes: [] }));
+  const { client, call } = await connect(home, claude);
+  const line = client.getInstructions()!;
+  expect(line).toStartWith("[loadout] Broken: hooks missing.");
+  expect(line).not.toContain("\n");
+  expect((await call("loadout_status", {})).needs_repair).toBe(line);
+  await client.close();
+}, 30000);

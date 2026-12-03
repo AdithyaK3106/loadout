@@ -849,6 +849,8 @@ Mode text (for example Ponytail's rules), the names and paths of the phase's ski
 Written when the plan is approved: the criteria for the fixed gate's phase kind, plus up to 5 criteria taken from `plan.md` that are specific to the goal. The semantic gate reads this file.
 
 ### 8.8 CLI reference
+
+**Superseded by [SIMPLIFY.md](SIMPLIFY.md) section 4 (v0.3):** `add`, `config`, `self-update`, `pin`/`unpin`, `trust`/`untrust`, `setup`, `undo`, `/load` and `/loadout-pin` are gone; `loadout ai` replaces them. The tables below describe v0.2.
 Global flags: `--json` (machine output), `--quiet`, `--verbose`, `--home <dir>`, `--claude-dir <dir>`, `--no-color`.
 
 | Command | Purpose | Key flags |

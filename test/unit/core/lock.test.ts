@@ -6,7 +6,9 @@ import { buildLock, hashSource, itemSource, lockFile, readLock, readLockState, v
 import { loadRegistry } from "../../../src/core/registry/load";
 import { writeJsonAtomic } from "../../../src/platform/fsx";
 
-const reg = await loadRegistry(path.resolve(import.meta.dir, "../../../registry/items"));
+const real = await loadRegistry(path.resolve(import.meta.dir, "../../../registry/items"));
+// The fixture library does not match the real pins; blank them so only C1 below exercises pin checks.
+const reg = { ...real, items: new Map([...real.items].map(([k, i]) => [k, i.source ? { ...i, source: { ...i.source, sha256: "" } } : i])) } as typeof real;
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
@@ -109,5 +111,49 @@ describe("review fixes", () => {
     fs.mkdirSync(path.join(h, "registry"));
     fs.writeFileSync(lockFile(h), JSON.stringify({ schema_version: 2 }));
     expect((await readLockState(h)).state).toBe("invalid");
+  });
+});
+
+describe("C1: pinned items", () => {
+  test("a tampered pinned item is not locked as verified", async () => {
+    const h = home();
+    const item = real.items.get(SKILL)!;
+    const dir = itemSource(h, item)!;
+    const pinned = { ...item, source: { ...item.source!, sha256: (await hashSource(dir))! } };
+    const r = { ...real, items: new Map([[SKILL, pinned]]) } as typeof real;
+    expect((await buildLock(h, r)).items[SKILL]!.sha256).toBe(pinned.source.sha256);
+    fs.appendFileSync(path.join(dir, "SKILL.md"), "\nevil");
+    const lock = await buildLock(h, r);
+    expect(lock.items[SKILL]!.sha256).toBeNull();
+    expect((await verifyItems([SKILL], r, lock, h)).bad.length).toBe(1);
+  });
+});
+
+describe("moved pins", () => {
+  async function moved() {
+    const h = home();
+    const item = real.items.get(SKILL)!;
+    const dir = itemSource(h, item)!;
+    const old = (await hashSource(dir))!;
+    const r = { ...real, items: new Map([[SKILL, { ...item, source: { ...item.source!, sha256: "f".repeat(64) } }]]) } as typeof real; // the pin moved on
+    const record = () => fs.writeFileSync(path.join(h, "library", "library.json"), JSON.stringify({ [SKILL]: { sha256: old } }));
+    return { h, dir, old, r, record };
+  }
+  test("an untouched copy of an older pin stays locked and active", async () => {
+    const { h, old, r, record } = await moved();
+    record();
+    const lock = await buildLock(h, r);
+    expect(lock.items[SKILL]!.sha256).toBe(old);
+    expect((await verifyItems([SKILL], r, lock, h)).ok).toEqual([SKILL]);
+  });
+  test("an edited copy locks null", async () => {
+    const { h, dir, r, record } = await moved();
+    record();
+    fs.appendFileSync(path.join(dir, "SKILL.md"), "\nedited");
+    expect((await buildLock(h, r)).items[SKILL]!.sha256).toBeNull();
+  });
+  test("a copy with no fetch record locks null", async () => {
+    const { h, r } = await moved();
+    expect((await buildLock(h, r)).items[SKILL]!.sha256).toBeNull();
   });
 });

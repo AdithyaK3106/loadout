@@ -33,8 +33,8 @@ export function compileArgs(entry: string, outfile: string, target?: Target, ver
 }
 
 // shortcut: the first build of each non-host target downloads its runtime, so offline builds fail; CI caches Bun's folder in Phase 7
-export async function compile(entry: string, outfile: string, target?: Target, version?: string): Promise<void> {
-  if (entry === LOADOUT_ENTRY) await regenerate(); // the shipped binary never carries stale embedded assets
+export async function compile(entry: string, outfile: string, target?: Target, version?: string, regen = true): Promise<void> {
+  if (regen && entry === LOADOUT_ENTRY) await regenerate(); // the shipped binary never carries stale embedded assets
   const r = await runToEnd(process.execPath, compileArgs(entry, outfile, target, version));
   if (r.code !== 0) throw new Error(`bun build ${target ?? "host"} failed (exit ${r.code}): ${r.stderr}`);
 }

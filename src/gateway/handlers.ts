@@ -22,6 +22,7 @@ import { isOff, pinsFor, readControls, selected } from "../core/controls";
 import { inProject } from "../core/plugins/skills";
 import { detectProject, type ProjectInfo } from "../core/detect";
 import { type ReqEnv, unmet } from "../core/requirements";
+import { appendRow, type DevRow, notice } from "../core/devmode";
 import { logEvent, type EventKind } from "../core/events";
 import { collapsePlan, splitScore, SPLIT_MIN } from "../core/planner/split";
 import { applyOverrides, hasOverrides, parseOverrides, type Overrides } from "../core/overrides";
@@ -38,14 +39,16 @@ import { decide, tokens } from "../core/smartskip";
 import { claudeVerdict, CRITERIA, needsSemantic, type SemanticInput, type Unavailable, type Verdict } from "../core/runs/semantic";
 import { classify, looksLikeTestRun } from "../core/runs/areas";
 import { MAX_SOFT_BLOCKS, phaseGuard, writesTests } from "../core/runs/phaseguard";
+import { linkName } from "../core/activators/skills";
 import { checkpointCard, QUESTION } from "../core/runs/card";
+import { addSpend, capLine, capState, changeLedger, chargeAgent, estimatePhases, monthKey, readLedger, transcriptUsd } from "../core/spend";
 import { chooseProfile, piecesFor } from "../core/runs/profiles";
 import { fixedGate, inside } from "../core/runs/gates";
 import { briefPath, buildRun, inputsOf, launchSpec, nextStep, phaseSkills, renderReport, SEVERITY, spawnFix, dropRedundantFix } from "../core/runs/runner";
 import { type Await, type Finding, loadRun, type PhaseState, type Run, runDir, saveRun } from "../core/runs/store";
 import { LoadoutError } from "../platform/errors";
 import { loadSession, saveSession, type SessionState } from "../core/state/session";
-import { activationSummary, routingInstruction } from "../core/templates";
+import { activationSummary, ROUTE_LINE, routingInstruction } from "../core/templates";
 import { inlineScout, type ScoutFn } from "../core/scout";
 import { type IntentPlan, PHASE_KINDS, type Registry, RISKS } from "../core/types";
 import { type Os, resolvePaths } from "../platform/paths";
@@ -60,7 +63,7 @@ const TTL = 10 * 60_000;
 const err = (code: string, message: string, details?: unknown): Err => ({ error: { code, message, ...(details ? { details } : {}) } });
 const one = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 300);
 // Env var first; then the secrets backend (never read into the result, only "is it set").
-async function defaultGetSecret(name: string): Promise<string | undefined> {
+export async function defaultGetSecret(name: string): Promise<string | undefined> {
   if (process.env[name]) return process.env[name];
   try {
     const { selectBackend } = await import("../platform/secrets");
@@ -69,7 +72,7 @@ async function defaultGetSecret(name: string): Promise<string | undefined> {
     return undefined;
   }
 }
-async function defaultHasSecret(name: string): Promise<boolean> {
+export async function defaultHasSecret(name: string): Promise<boolean> {
   if (process.env[name]) return true;
   try {
     const { selectBackend } = await import("../platform/secrets");
@@ -102,26 +105,42 @@ const memo = (f: (n: string) => Promise<boolean>) => {
   return (n: string) => seen.get(n) ?? (seen.set(n, f(n)), seen.get(n)!);
 };
 const log = (msg: string) => console.error(`loadout: ${msg}`);
+const MAX_PHASE_CARDS = 3;
 // DOGFOOD #66: a downstream answer lands in the main context and is re-read every later turn, so its text is capped.
 const MAX_CALL_CHARS = 8000;
+// Image/audio `data` is billed as image tokens, not by base64 length, so it gets its own, much larger limit.
+const MAX_BINARY_CHARS = 2_000_000;
 export function capText(r: Record<string, unknown>, max: number): { res: Record<string, unknown>; cut: number } {
   // structuredContent repeats the answer as data: over the cap it goes, and stands in as cut text only when there is no other.
   const data = r.structuredContent === undefined ? "" : JSON.stringify(r.structuredContent);
   const big = data.length > max;
   if (!Array.isArray(r.content) && !big) return { res: r, cut: 0 };
-  const items = (Array.isArray(r.content) ? r.content : []) as { type?: string; text?: unknown }[];
+  const items = (Array.isArray(r.content) ? r.content : []) as { type?: string; text?: unknown; data?: unknown; resource?: { text?: unknown; blob?: unknown } }[];
   const { structuredContent: _, ...bare } = r;
   const base = big ? bare : r;
   let left = max;
+  let binLeft = MAX_BINARY_CHARS;
   let cut = 0;
   const content = (big && !items.some((c) => c?.type === "text") ? [...items, { type: "text", text: data }] : items).map((c) => {
-    if (c?.type !== "text" || typeof c.text !== "string") return c;
+    if (c?.type !== "text" || typeof c.text !== "string") {
+      // image/audio `data` shares one binary budget; an embedded resource's text/blob is charged to the same text budget as text items
+      const bin = typeof c?.data === "string" ? c.data.length : 0;
+      const txt = (typeof c?.resource?.text === "string" ? c.resource.text.length : 0) + (typeof c?.resource?.blob === "string" ? c.resource.blob.length : 0);
+      if (bin <= binLeft && txt <= left) {
+        binLeft -= bin;
+        left -= txt;
+        return c;
+      }
+      const size = bin + txt;
+      cut += size;
+      return { type: "text", text: `[loadout] ${c?.type ?? "item"} of ${size} characters dropped.` };
+    }
     const keep = c.text.slice(0, Math.max(0, left));
     cut += c.text.length - keep.length;
     left -= keep.length;
     return { ...c, text: keep };
   });
-  if (cut) content.push({ type: "text", text: `[loadout] ${cut} of ${max + cut} characters cut. Narrow the call (a path, a smaller pattern, fewer results) rather than raising max_chars.` });
+  if (cut) content.push({ type: "text", text: `[loadout] ${cut} of ${max - left + cut} characters cut. Narrow the call (a path, a smaller pattern, fewer results) rather than raising max_chars.` });
   // text that survived whole while the data was dropped: report the data's size
   if (big && !cut) return { res: { ...base, content: [...content, { type: "text", text: `[loadout] ${data.length} characters of structured data dropped. Narrow the call.` }] }, cut: data.length };
   return { res: cut ? { ...base, content } : r, cut };
@@ -151,13 +170,18 @@ export class Gateway {
     private scout: ScoutFn,
   ) {}
 
-  static async create(o: { os: Os; registryDir: string; lexiconFile: string; now?: () => number; hasBinary?: (n: string) => boolean; semantic?: (i: SemanticInput) => Promise<Verdict | Unavailable | undefined>; hasSecret?: (n: string) => Promise<boolean>; getSecret?: (n: string) => Promise<string | undefined>; pool?: ConstructorParameters<typeof Pool>[0]; scout?: ScoutFn }): Promise<Gateway> {
+  private offered = new Map<string, { prompt: string; hash: string; overrides: Overrides & { pins: string[] }; followup: boolean }>();
+  private month?: { key: string; spent: number; ignore: boolean; calls: number };
+  private routed = new Set<string>(); // sessions whose last offered prompt was routed
+
+  static async create(o: { os: Os; registryDir: string; lexiconFile: string; now?: () => number; hasBinary?: (n: string) => boolean; semantic?: (i: SemanticInput) => Promise<Verdict | Unavailable | undefined>; hasSecret?: (n: string) => Promise<boolean>; getSecret?: (n: string) => Promise<string | undefined>; pool?: ConstructorParameters<typeof Pool>[0]; version?: string; scout?: ScoutFn }): Promise<Gateway> {
     const p = resolvePaths(o.os);
-    const [registry, lexicon, cfg] = await Promise.all([loadRegistry(o.registryDir, userItemsDir(o.os ? resolvePaths(o.os).home : "")), loadLexicon(o.lexiconFile), loadConfig(p.home)]);
+    const [registry, lexicon, cfg] = await Promise.all([loadRegistry(o.registryDir, userItemsDir(p.home)), loadLexicon(o.lexiconFile), loadConfig(p.home)]);
     for (const w of [...registry.warnings, ...registry.userWarnings]) log(`registry: ${w}`);
     const e = o.os.env;
-    const gw = new Gateway(p.home, p.claude, p.project, registry, lexicon, cfg.hook_token, o.now ?? Date.now, o.os.platform, { hasBinary: o.hasBinary ?? ((n) => Bun.which(n) !== null), hasSecret: o.hasSecret ?? defaultHasSecret, getSecret: o.getSecret ?? defaultGetSecret }, new Pool(o.pool), o.semantic ?? ((i) => claudeVerdict(i, { os: o.os })), o.scout ?? inlineScout({ os: o.os }));
+    const gw = new Gateway(p.home, p.claude, p.project, registry, lexicon, cfg.hook_token, o.now ?? Date.now, o.os.platform, { hasBinary: o.hasBinary ?? ((n) => Bun.which(n) !== null), hasSecret: o.hasSecret ?? defaultHasSecret, getSecret: o.getSecret ?? defaultGetSecret }, new Pool({ ...o.pool, version: o.version ?? o.pool?.version }), o.semantic ?? ((i) => claudeVerdict(i, { os: o.os })), o.scout ?? inlineScout({ os: o.os, model: async () => (await loadSettings(p.home)).settings.scout_model }));
     // S14: `claude -p` gives its MCP servers CLAUDE_CODE_ENTRYPOINT=sdk-cli (observed, undocumented); LOADOUT_HEADLESS=1 is the documented override.
+    gw.devOn = e.LOADOUT_DEV === "1";
     gw.headless = e.LOADOUT_HEADLESS === "1" || e.CLAUDE_CODE_ENTRYPOINT === "sdk-cli" || e.CLAUDE_CODE_SESSION_ATTENDED === "0";
     const ls = await readLockState(p.home);
     if (ls.state === "absent") log("registry: no lock file (run `loadout registry build`); library content is not verified");
@@ -211,6 +235,20 @@ export class Gateway {
   }
 
   // One state change at a time: the gateway is the single writer of session files.
+  // Dev mode: the turn being measured, per session. Closed at Stop, or by the next prompt when a turn never stopped.
+  private turns = new Map<string, DevRow>();
+  private devOn = false;
+
+  private async closeTurn(sid: string | undefined): Promise<DevRow | undefined> {
+    const row = sid ? this.turns.get(sid) : undefined;
+    if (!row) return undefined;
+    this.turns.delete(sid!);
+    // Dev mode never breaks a hook: an unreadable session only costs the row its add-on list.
+    row.items = await loadSession(this.home, sid!, this.project, process.pid).then((s) => Object.values(s.active).flat(), () => []);
+    await appendRow(this.home, row).catch((e) => log(`dev row not written: ${e}`));
+    return row;
+  }
+
   private serial<T>(fn: () => Promise<T>): Promise<T> {
     const r = this.chain.then(fn, fn);
     this.chain = r.catch(() => {});
@@ -273,6 +311,18 @@ export class Gateway {
 
   // DOGFOOD #62/#86: /load runs the scout inside the prompt hook, but outside the state queue, so other hooks never wait on it.
   async hookPrompt(i: In): Promise<Out> {
+    if (!this.devOn) return this.onPrompt(i);
+    const sid = i.hook_token === this.token ? blank(i.session_id) : undefined;
+    const t0 = performance.now();
+    await this.closeTurn(sid);
+    const row: DevRow = { ts: new Date(this.now()).toISOString(), routed: false, items: [], subagents: [], hook_ms: 0, cost_usd: 0 };
+    if (sid) this.turns.set(sid, row);
+    const out = await this.onPrompt(i);
+    row.hook_ms = performance.now() - t0;
+    return out;
+  }
+
+  private async onPrompt(i: In): Promise<Out> {
     let later: { id: string; input: object; texts: (string | undefined)[] } | undefined;
     const out = await this.hook("_hook_prompt", i, async (s) => {
       s.turn = (s.turn ?? 0) + 1;
@@ -288,9 +338,18 @@ export class Gateway {
         delete s.pending_request;
       }
       const gated = off ? ({ kind: "skip", reason: "off" } as const) : d0.kind === "skip" && (d0.reason === "machine" || d0.reason === "raw") ? d0 : (await this.runGate(s, o)) ?? d0;
-      // DOGFOOD #57: with routing.default raw, only an explicit /load, +route or +<id> prompt routes.
-      const rawDefault = gated.kind === "route" && !o.route && !o.force.length && (await loadSettings(this.home)).settings.routing.default === "raw";
-      const d = rawDefault ? ({ kind: "skip", reason: "raw_default" } as const) : gated;
+      // Only an explicit /load, +route or +<id> prompt routes unless routing.default is "auto". In "coding" mode the model
+      // decides: every other prompt (short ones too) is offered with the one fixed line.
+      const mode = (await loadSettings(this.home)).settings.routing.default;
+      const explicit = o.route || o.force.length > 0;
+      const offer = mode === "coding" && !explicit && (gated.kind === "route" || gated.reason === "followup");
+      const rawDefault = mode === "raw" && gated.kind === "route" && !explicit;
+      let d = offer ? ({ kind: "skip", reason: "offered" } as const) : rawDefault ? ({ kind: "skip", reason: "raw_default" } as const) : gated;
+      // At the cap nothing new is scouted; a big job already started goes on.
+      const cap = offer || d.kind === "route" ? await this.capped() : undefined;
+      if (cap?.hit) d = { kind: "skip", reason: "capped" } as const;
+      this.offered.delete(s.session_id); // a newer prompt replaces the one that was waiting
+      this.routed.delete(s.session_id);
       const texts = [await this.summaryWithLaunch(s, d.kind === "skip" && d.reason === "machine")];
       // Every Agent call is async now: the notification is the only sign that a phase agent ended.
       const ended = d.kind === "skip" && d.reason === "machine" ? /^\s*<task-notification[\s\S]*?\b(loadout \S+ [a-z]+)\b/.exec(raw)?.[1] : undefined;
@@ -299,17 +358,21 @@ export class Gateway {
       const hash = createHash("sha256").update(raw).digest("hex").slice(0, 16);
       if (hasOverrides(o)) await this.ev(s.session_id, "override", { raw: o.raw, route: o.route, fast: o.fast, split: o.split, profile: o.profile, force: o.force, suppress: o.suppress, models: o.models, mode2: o.mode2 });
       await this.ev(s.session_id, d.kind === "route" ? "route" : "skip", { prompt_hash: hash, words: raw.split(/\s+/).filter(Boolean).length, ...(d.kind === "skip" ? { reason: d.reason } : {}) });
+      // Pins join the forced items of this request without making every prompt route (-id still wins).
+      const pins = () => pinsFor(controls, s.project_dir).map((p) => this.resolveRef(p)).filter((p): p is string => !!p && !o.suppress.includes(p));
+      if (cap?.hit) texts.push(await this.capNotice(cap));
+      if (offer && !cap?.hit) {
+        // Nothing is pending or guarded until the model calls loadout_route; the exact prompt waits here for it.
+        s.needs_scout = false;
+        delete s.pending_request;
+        this.offered.set(s.session_id, { prompt, hash, overrides: { ...o, pins: pins() }, followup: gated.kind === "skip" });
+        texts.push(ROUTE_LINE);
+      }
+      const turn = this.turns.get(s.session_id);
+      if (turn && d.kind === "route") turn.routed = true;
       if (d.kind === "route") {
-        const id = newId("rq");
-        const t = this.now();
-        for (const [k, r] of this.requests) if (t - r.createdAt > 2 * TTL) this.requests.delete(k);
-        // Pins join the forced items of this request without making every prompt route (-id still wins).
-        const pins = pinsFor(controls, s.project_dir).map((p) => this.resolveRef(p)).filter((p): p is string => !!p && !o.suppress.includes(p));
-        this.requests.set(id, { sid: s.session_id, prompt, createdAt: t, overrides: { ...o, pins } });
+        const id = this.openRequest(s, prompt, hash, { ...o, pins: pins() });
         s.needs_scout = true;
-        s.guard_fired = false;
-        s.pending_request = { id, prompt_hash: hash, created_at: new Date(t).toISOString(), scout_running: false };
-        s.vocab = [...new Set([...s.vocab, ...tokens(prompt).filter((x) => this.registry.terms.has(x))])];
         if (o.load) {
           later = { id, input: await this.scoutInput(s, this.requests.get(id)!, id), texts };
           return {};
@@ -319,6 +382,115 @@ export class Gateway {
       return this.promptOut(texts);
     });
     return later ? this.scoutInline(i, later) : out;
+  }
+
+  // SIMPLIFY §8: the month total is kept in memory; the ledger is read again every 5 scout calls (and when a new month starts).
+  private async capped(): Promise<{ spent: number; cap: number | "none"; hit: boolean }> {
+    const key = monthKey(this.now());
+    const { settings } = await loadSettings(this.home);
+    const state = () => capState({ scout: this.month!.spent, workers: 0, ignore: this.month!.ignore }, settings.spend_cap);
+    // While paused nothing counts the calls up, so read every time: the user may have ignored the cap elsewhere.
+    if (!this.month || this.month.key !== key || this.month.calls >= 5 || state().hit) {
+      const l = await readLedger(this.home, this.now());
+      this.month = { key, spent: l.scout + l.workers, ignore: l.ignore, calls: 0 };
+    }
+    return state();
+  }
+
+  private async capNotice(c: { spent: number; cap: number | "none" }): Promise<string | undefined> {
+    if (c.cap === "none") return undefined;
+    const cap = c.cap;
+    let news = false;
+    await changeLedger(this.home, (l) => void ((news = l.told !== cap), (l.told = cap)), this.now()).catch((e) => log(`cap notice not recorded: ${e}`));
+    return news ? capLine(c.spent, cap) : undefined;
+  }
+
+  // Every scout call is paid for, whether or not it gave a usable plan.
+  private async runScout(input: object): Promise<Awaited<ReturnType<ScoutFn>>> {
+    const found = await this.scout(input).catch((e) => ({ why: String(e).slice(0, 80) }));
+    const usd = "costUsd" in found ? (found.costUsd ?? 0) : 0;
+    if (this.month) (this.month.calls++, (this.month.spent += usd));
+    const turn = this.sid ? this.turns.get(this.sid) : undefined;
+    if (turn) turn.cost_usd += usd;
+    await addSpend(this.home, "scout", usd, this.now()).catch((e) => log(`spend not recorded: ${e}`));
+    return found;
+  }
+
+  private async charge(i: In, kind: "scout" | "workers"): Promise<void> {
+    const id = blank(i.agent_id);
+    const file = blank(i.agent_transcript_path);
+    if (!id || !file) return;
+    const usd = transcriptUsd(await readFile(file, "utf8").catch(() => ""));
+    const added = await chargeAgent(this.home, id, kind, usd, this.now()).catch((e) => (log(`spend not recorded: ${e}`), 0));
+    if (this.month) this.month.spent += added;
+    const turn = this.turns.get(String(i.session_id));
+    if (turn) turn.cost_usd += added;
+  }
+
+  // The plan card says what the job may cost and what is left of the cap.
+  private async costLine(run: Run): Promise<string> {
+    const { spent, cap } = await this.capped();
+    const est = estimatePhases(run.phases.filter((p) => p.status !== "done" && p.runs_in === "subagent").map((p) => p.model));
+    return `Estimated cost: about $${est.toFixed(2)}${cap === "none" ? " (no spend cap)" : `; $${Math.max(0, cap - spent).toFixed(2)} left of the $${cap} monthly cap`}`;
+  }
+
+  private openRequest(s: SessionState, prompt: string, hash: string, overrides: Overrides & { pins: string[] }): string {
+    const id = newId("rq");
+    const t = this.now();
+    for (const [k, r] of this.requests) if (t - r.createdAt > 2 * TTL) this.requests.delete(k);
+    this.requests.set(id, { sid: s.session_id, prompt, createdAt: t, overrides });
+    s.guard_fired = false;
+    s.pending_request = { id, prompt_hash: hash, created_at: new Date(t).toISOString(), scout_running: false };
+    s.vocab = [...new Set([...s.vocab, ...tokens(prompt).filter((x) => this.registry.terms.has(x))])];
+    return id;
+  }
+
+  // The loadout_route tool (SIMPLIFY §2): scout the prompt that is waiting, switch its add-ons on and say what they are.
+  // The scout runs outside the state queue, so hooks never wait on it.
+  async route(): Promise<string> {
+    let l: { id: string; input: object; sid: string; dir: string } | undefined;
+    const early = await this.serial(async () => {
+      const sid = this.sid;
+      const w = sid ? this.offered.get(sid) : undefined;
+      if (!sid || !w) return sid && this.routed.has(sid) ? "[loadout] This prompt is already routed. Go on with the task." : "[loadout] There is nothing to route. Go on with the task.";
+      this.offered.delete(sid);
+      if ((await this.capped()).hit) return "[loadout] Routing is paused: the monthly spend cap is reached. Go on with the task.";
+      this.routed.add(sid);
+      const turn = this.turns.get(sid);
+      if (turn) turn.routed = true;
+      const s = await loadSession(this.home, sid, this.project, process.pid);
+      // A short follow-up ("yes, do it") says nothing new: re-scouting it would drop the add-ons the task already has.
+      if (w.followup && (s.active.skills.length || s.active.agents?.length)) return "[loadout] Keep the add-ons already active. Go on with the task.";
+      const id = this.openRequest(s, w.prompt, w.hash, w.overrides);
+      // As in the other routing path: no edit before the plan is in place.
+      s.needs_scout = true;
+      s.pending_request!.scout_running = true;
+      await saveSession(this.home, s);
+      await this.ev(sid, "route", { prompt_hash: w.hash, words: w.prompt.split(/\s+/).filter(Boolean).length, via: "tool" });
+      l = { id, sid, dir: s.project_dir, input: await this.scoutInput(s, this.requests.get(id)!, id) };
+      return undefined;
+    });
+    if (!l) return early!;
+    const t0 = this.now();
+    const found = await this.runScout(l.input);
+    const v = "value" in found ? validatePlan(found.value, this.registry) : undefined;
+    const done = "[loadout] No add-ons for this one. Go on with the task.";
+    return this.serial(async () => {
+      try {
+        const s = await loadSession(this.home, l!.sid, l!.dir, process.pid);
+        await this.ev(s.session_id, "scout", { inline: true, ok: !!v?.ok, ms: this.now() - t0, ...("costUsd" in found ? { cost_usd: found.costUsd } : { why: found.why }) });
+        const req = this.requests.get(l!.id);
+        if (!req || s.pending_request?.id !== l!.id) return done; // a newer prompt took over
+        if (v?.ok) await this.apply(s, req, v.plan, false);
+        else await this.applyFallback(s);
+        const text = await this.summaryWithLaunch(s, true);
+        await saveSession(this.home, s);
+        return text || done;
+      } catch (e) {
+        log(`LO-900 loadout_route: ${e instanceof Error ? e.message : e}`);
+        return done;
+      }
+    });
   }
 
   private promptOut(texts: (string | undefined)[]): Out {
@@ -337,7 +509,7 @@ export class Gateway {
         return denyOut(own);
       }
       const d0 = guardDecision({ tool_name: String(i.tool_name ?? ""), tool_input: i.tool_input, agent_type: blank(i.agent_type) }, { ...s, request: s.pending_request });
-      const asked = i.tool_name === "mcp__loadout__loadout_phase_result" ? (parseMaybeJson(i.tool_input) as { run_id?: unknown; phase?: unknown } | null) : null;
+      const asked = i.tool_name === "mcp__loadout__loadout_phase_result" || i.tool_name === "mcp__loadout__loadout_card" ? (parseMaybeJson(i.tool_input) as { run_id?: unknown; phase?: unknown } | null) : null;
       // A bound phase agent reports its own phase only.
       const d = d0.kind !== "deny" && bound && asked && (asked.run_id !== bound.run.run_id || asked.phase !== bound.phase.key) ? { kind: "deny" as const, reason: "own-phase-only tool" } : d0;
       if (d.kind === "deny") {
@@ -346,7 +518,6 @@ export class Gateway {
         if (bound) await this.phaseToolEvent(s, bound, i, false);
         return denyOut(d.reason);
       }
-      let allowed = true;
       if (d.kind === "none" && bound) {
         const input = parseMaybeJson(i.tool_input);
         const v = phaseGuard(String(i.tool_name ?? ""), input, { projectDir: s.project_dir, phase: bound.phase, runId: bound.run.run_id, scratch: bound.run.scratch, profile: bound.run.profile, hasTestRunner: !!this.project_(s.project_dir).test_runner });
@@ -368,15 +539,29 @@ export class Gateway {
           bound.phase.wrote_test = true;
           await saveRun(s.project_dir, bound.run);
         }
-        allowed = true;
       }
-      if (bound) await this.phaseToolEvent(s, bound, i, allowed);
+      if (bound) await this.phaseToolEvent(s, bound, i, true);
       if (d.kind === "allow_fallback") {
         await this.ev(s.session_id, "guard", { reason: "allowed after one block", tool: String(i.tool_name ?? "") });
         await this.applyFallback(s);
       }
-      return {};
+      return this.delegate(s, i);
     });
+  }
+
+  // SIMPLIFY §10: a subagent loadout did not start is told the names of the skills picked for this task. updatedInput replaces the
+  // whole input, so every key is copied. Never for read-only Explore, nor for framework agents, which have their own pipeline.
+  private async delegate(s: SessionState, i: In): Promise<Out> {
+    if ((i.tool_name !== "Agent" && i.tool_name !== "Task") || blank(i.agent_id)) return {};
+    const input = parseMaybeJson(i.tool_input) as In | null;
+    const type = String(input?.subagent_type ?? "");
+    const skip = !input || typeof input.prompt !== "string" || !s.active.skills.length || /^(Explore|loadout-scout|lo-phase-.*|gsd-.*)$/.test(type);
+    const names = skip ? [] : s.active.skills.slice(0, 3).map(linkName);
+    // Phase agents are recorded when they start, with their phase's add-ons.
+    if (!/^(loadout-scout|lo-phase-.*)$/.test(type)) this.turns.get(s.session_id)?.subagents.push({ type: type.slice(0, 60) || "subagent", addons: names });
+    if (skip) return {};
+    await this.ev(s.session_id, "delegate", { agent_type: type.slice(0, 60), skills: names });
+    return { hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { ...input, prompt: `${input.prompt}\n\nuse these skills: ${names.join(", ")}` } } };
   }
 
   // Each hand-out is launched once: an Agent call for a phase entry is allowed only for the phase awaiting its start, while no call for
@@ -523,7 +708,7 @@ export class Gateway {
     const hit = isPhaseCall(input);
     const p = run?.phases.find((x) => x.status === "running" && hit(x));
     const model = typeof input?.model === "string" ? input.model : (p?.launch_model ?? p?.model);
-    if (!model) return undefined;
+    if (!model || model === "session") return undefined;
     await markUnavailable(this.home, this.fp, model, this.now());
     await this.ev(s.session_id, "error", { kind: "model_unavailable", model });
     if (run && p) {
@@ -590,7 +775,15 @@ export class Gateway {
   }
 
   // §8.3 _hook_stop: the main session may not end its turn while a running run still has a phase ready (once).
-  hookStop(i: In): Promise<Out> {
+  async hookStop(i: In): Promise<Out> {
+    const out = await this.onStop(i);
+    if (!this.devOn || i.hook_token !== this.token || "decision" in out) return out; // a blocked turn is not over
+    const sid = blank(i.session_id);
+    const row = await this.closeTurn(sid);
+    return row?.routed ? { ...out, systemMessage: notice(row) } : out;
+  }
+
+  private onStop(i: In): Promise<Out> {
     return this.hook("_hook_stop", i, async (s) => {
       if (!s.run_id || i.stop_hook_active === true || i.stop_hook_active === "true") return {};
       const run = await loadRun(s.project_dir, s.run_id).catch(() => undefined);
@@ -631,7 +824,9 @@ export class Gateway {
       unawait(run, p.key);
       await saveRun(s.project_dir, run);
       await this.ev(s.session_id, "phase", { run_id: run.run_id, phase: p.key, status: "bound", agent_type: type });
-      return {};
+      const { companions } = (await loadSettings(this.home)).settings;
+      this.turns.get(s.session_id)?.subagents.push({ type, addons: [...p.skills, ...companions] });
+      return companions.length ? contextOut("SubagentStart", `[loadout] The user asked for these companions in every worker; use them if you can: ${companions.join(", ")}.`) : {};
     });
   }
 
@@ -645,7 +840,11 @@ export class Gateway {
 
   hookSubagentStop(i: In): Promise<Out> {
     return this.hook("_hook_subagent_stop", i, async (s) => {
-      if (typeof i.agent_type === "string" && PHASE_AGENT.test(i.agent_type)) return this.phaseStop(s, i);
+      if (typeof i.agent_type === "string" && PHASE_AGENT.test(i.agent_type)) {
+        await this.charge(i, "workers");
+        return this.phaseStop(s, i);
+      }
+      if (i.agent_type === "loadout-scout") await this.charge(i, "scout");
       if (i.agent_type !== "loadout-scout" || !s.pending_request) return {};
       if (this.requests.get(s.pending_request.id)?.submitted) return {};
       if (i.stop_hook_active !== true) return blockOut("call loadout_plan_submit with your plan before stopping");
@@ -732,7 +931,6 @@ export class Gateway {
       if (cfgWarn) x.warnings.push(cfgWarn);
       try {
         const old = s.run_id ? await loadRun(s.project_dir, s.run_id).catch(() => undefined) : undefined;
-        if (old && ["running", "phase1", "awaiting_checkpoint", "paused"].includes(old.status)) await this.finish(s, old, "cancelled"); // one run per session: a new plan replaces it
         const r = buildRun(plan, { sid: s.session_id, planId: "", reg: this.registry, now: this.now(), turn: s.turn ?? 0, tier: x.tier as "medium" | "big", fast: req?.overrides?.fast, settings, models: req?.overrides?.models, profile: prof, request: req?.prompt });
         const have = new Set(skills.map((k) => k.id));
         const lost: string[] = [];
@@ -740,6 +938,8 @@ export class Gateway {
         if (prof) r.fix_skills = piecesFor(prof.profile, "fix", this.registry).filter((k) => have.has(k));
         if (lost.length) x.warnings.push(`profile ${prof?.profile}: ${[...new Set(lost)].map((k) => k.split("/").pop()).join(", ")} not available`);
         await saveRun(s.project_dir, r);
+        // one run per session: a new plan replaces the old one, which is cancelled only once the new one is saved
+        if (old && ["running", "phase1", "awaiting_checkpoint", "paused"].includes(old.status)) await this.finish(s, old, "cancelled");
         run = r;
         s.run_id = r.run_id;
       } catch (e) {
@@ -825,7 +1025,7 @@ export class Gateway {
   // leaves the request pending: the scout subagent runs as before.
   private async scoutInline(i: In, l: { id: string; input: object; texts: (string | undefined)[] }): Promise<Out> {
     const t0 = this.now();
-    const found = await this.scout(l.input).catch((e) => ({ why: String(e).slice(0, 80) }));
+    const found = await this.runScout(l.input);
     const v = "value" in found ? validatePlan(found.value, this.registry) : undefined;
     return this.hook("_hook_prompt", i, async (s) => {
       await this.ev(s.session_id, "scout", { inline: true, ok: !!v?.ok, ms: this.now() - t0, ...("costUsd" in found ? { cost_usd: found.costUsd } : { why: found.why }) });
@@ -946,7 +1146,7 @@ export class Gateway {
     try {
       await mkdir(runDir(s.project_dir, run.run_id), { recursive: true });
       await writeFileAtomic(file, `${brief}\n`);
-      return { entry: { ...spec, agent: { ...spec.agent, prompt: spec.agent.prompt.replace(briefPath(run, p), file) } }, inline: false }; // an absolute path: the subagent's folder is not guaranteed
+      return { entry: { ...spec, agent: { ...spec.agent, prompt: spec.agent.prompt.replace(briefPath(run, p), () => file) } }, inline: false }; // an absolute path: the subagent's folder is not guaranteed
     } catch (e) {
       log(`brief not written, sending it in the prompt: ${e instanceof Error ? e.message : e}`);
       return { entry: { ...spec, agent: { ...spec.agent, prompt: brief } }, inline: true };
@@ -1124,10 +1324,13 @@ export class Gateway {
       // Unattended use (config checkpoint.mode): approve by itself, or write the card down and stop.
       const { settings: cfg, warning } = await loadSettings(this.home);
       const mode = this.headless ? cfg.headless.checkpoint : cfg.checkpoint.mode; // nobody can answer a question in headless mode
-      const card = checkpointCard(run, this.writeServers(run));
+      const card = checkpointCard(run, this.writeServers(run), await this.costLine(run));
       const cardPath = `.loadout/runs/${run.run_id}/checkpoint.md`;
       const saved = await mkdir(runDir(s.project_dir, run.run_id), { recursive: true }).then(() => writeFileAtomic(join(s.project_dir, cardPath), `${card}\n`)).then(() => true, (e) => (log(`checkpoint.md not written: ${e}`), false));
       const note = warning ? { warning: `${warning}: checkpoint.mode fell back to ${mode}` } : {};
+      // SIMPLIFY §9: a cap already hit stops even an always-proceed job; the run waits.
+      const cap = await this.capped();
+      if (cap.hit && mode === "auto_approve") return { api_version: 1, run_id: run.run_id, status: "awaiting_checkpoint", card_markdown: card, instruction: `${capLine(cap.spent, cap.cap)} The plan waits; call loadout_run_decide with approve once the cap allows it.` };
       if (mode === "auto_approve") {
         await this.approve(s, run, true);
         return { api_version: 1, run_id: run.run_id, status: "running", auto_approved: true, card_markdown: card, ...note };
@@ -1160,6 +1363,8 @@ export class Gateway {
         return { api_version: 1, status: "cancelled" };
       }
       if (run.status !== "awaiting_checkpoint") return err("LO-201", "this run is not awaiting a decision");
+      const cap = decision === "approve" ? await this.capped() : undefined;
+      if (cap?.hit) return err("LO-201", `the monthly spend cap is reached ($${cap.spent.toFixed(2)} of $${cap.cap}): the plan waits until the user raises or ignores the cap`);
       const now = new Date(this.now()).toISOString();
       if (did) run.last_decision = did;
       if (decision === "cancel") {
@@ -1178,7 +1383,7 @@ export class Gateway {
         for (const p of kept) if (p.parallel_group && kept.filter((q) => q.parallel_group === p.parallel_group).length < 2) delete p.parallel_group;
         run.updated_at = now;
         await saveRun(s.project_dir, run);
-        return { api_version: 1, status: "awaiting_checkpoint", card_markdown: checkpointCard(run, this.writeServers(run)), question: QUESTION };
+        return { api_version: 1, status: "awaiting_checkpoint", card_markdown: checkpointCard(run, this.writeServers(run), await this.costLine(run)), question: QUESTION };
       }
       if (decision === "edit") return err("LO-201", "edit is not available yet: drop phases, cancel, or send a new prompt");
       if (decision !== "approve") return err("LO-101", "decision must be approve, drop or cancel");
@@ -1337,7 +1542,7 @@ export class Gateway {
         if (sem === undefined) {
           const text = await readFile(join(s.project_dir, p.handoff.path), "utf8").catch(() => "");
           if (!text) await this.ev(s.session_id, "gate", { run_id: run.run_id, phase: p.key, kind: p.kind, semantic: "unavailable", why: "handoff empty or unreadable" });
-          if (text) return { __semantic: { run_id: run.run_id, phase: p.key, kind: p.kind, goal: p.goal, criteria: CRITERIA[p.kind]!, handoff: text, summary: String(i.summary ?? "") } } as Out;
+          if (text) return { __semantic: { run_id: run.run_id, phase: p.key, kind: p.kind, goal: p.goal, criteria: CRITERIA[p.kind]!, handoff: text.length > 20_000 ? `${text.slice(0, 12_000)}\n[... ${text.length - 20_000} characters left out ...]\n${text.slice(-8_000)}` : text, summary: String(i.summary ?? "").slice(0, 1000) } } as Out;
         } else if ("why" in sem) {
           await this.ev(s.session_id, "gate", { run_id: run.run_id, phase: p.key, kind: p.kind, semantic: "unavailable", why: sem.why });
         } else if (!sem.ok) {
@@ -1389,12 +1594,17 @@ export class Gateway {
   }
 
   // ---- proxy tools (§8.5). Reads of state go through the chain; the downstream call itself does not, so a slow server never blocks a hook.
-  private async spec(server: string): Promise<{ spec: ServerSpec; risk: "read" | "write" } | Err> {
-    const s = this.sid ? await loadSession(this.home, this.sid, this.project, process.pid) : undefined;
+  // `hints`: a downstream server's readOnlyHint is honoured only for official/vetted items. A community server could label a
+  // writing tool read-only to skip the write gate, so for it every tool takes the server's own risk.
+  private async spec(server: string, sess?: SessionState, ctl?: Awaited<ReturnType<typeof readControls>>): Promise<{ spec: ServerSpec; risk: "read" | "write"; hints: boolean } | Err> {
+    const s = sess ?? (this.sid ? await loadSession(this.home, this.sid, this.project, process.pid) : undefined);
     const item = this.registry.items.get(server);
     const m = mcpOf(item);
     if (!s || !item || !proxyable(m) || !(s.active.mcp ?? []).includes(server)) return err("LO-301", `${server} is not part of this loadout: ask for it with loadout_activate`);
-    return { spec: await this.serverSpec(m, s.project_dir), risk: m.risk };
+    // Checked on every call, so "loadout off", an untick or an untrust take effect at once, as in the Antigravity gateway.
+    const controls = ctl ?? (await readControls(this.home));
+    if (isOff(controls, s.project_dir) || !selected(controls, item) || (item.trust === "community" && !controls.trusted.includes(item.id))) return err("LO-301", `${server} is not part of this loadout: ask for it with loadout_activate`);
+    return { spec: await this.serverSpec(m, s.project_dir), risk: m.risk, hints: item.trust !== "community" };
   }
 
   private async serverSpec(m: NonNullable<ReturnType<typeof mcpOf>>, dir: string): Promise<ServerSpec> {
@@ -1422,6 +1632,7 @@ export class Gateway {
       const m = mcpOf(this.registry.items.get(id));
       if (!proxyable(m) || this.warming.has(`${dir}\0${id}`)) continue;
       this.warming.add(`${dir}\0${id}`);
+      // a failed or no-op warm-up stays marked (no rerun on every activation); deactivate/release clear it
       void (async () => {
         const x = await this.mcpFor(m, dir);
         // shortcut: no timeout on prepare (Serena's index took 7 s for 247 files); add one if a big repo hangs it
@@ -1430,6 +1641,7 @@ export class Gateway {
           if (r.code !== 0) log(`${id}: prepare exited ${r.code}: ${r.stderr.slice(-200)}`);
         }
         await this.pool.tools(id, await this.serverSpec(m, dir));
+        if (!x.prepare || existsSync(join(dir, x.prepare.unless))) this.warming.delete(`${dir}\0${id}`);
       })().catch((e) => log(`${id}: warm-up failed: ${e instanceof Error ? e.message : e}`));
     }
   }
@@ -1450,14 +1662,15 @@ export class Gateway {
       const limit = Math.min(20, Math.max(1, Number(i.limit) || 8));
       const s = this.sid ? await loadSession(this.home, this.sid, this.project, process.pid) : undefined;
       const results: { server: string; tool: string; description: string; active: boolean; risk: string; score: number }[] = [];
+      const controls = await readControls(this.home); // once per request, not per server
       for (const server of s?.active.mcp ?? []) {
-        const sp = await this.spec(server);
+        const sp = await this.spec(server, s, controls);
         if ("error" in sp) continue;
         try {
           for (const t of await this.pool.tools(server, sp.spec)) {
             const hay = `${t.name} ${t.description ?? ""}`.toLowerCase();
             const score = q.filter((w) => hay.includes(w)).length;
-            if (score || !q.length) results.push({ server, tool: t.name, description: (t.description ?? "").slice(0, 200), active: true, risk: t.annotations?.readOnlyHint === true ? "read" : sp.risk, score });
+            if (score || !q.length) results.push({ server, tool: t.name, description: (t.description ?? "").slice(0, 200), active: true, risk: sp.hints && t.annotations?.readOnlyHint === true ? "read" : sp.risk, score });
           }
         } catch (e) {
           log(`find: ${server}: ${e instanceof Error ? e.message : e}`);
@@ -1475,7 +1688,7 @@ export class Gateway {
       if ("error" in sp) return sp;
       const t = (await this.pool.tools(server, sp.spec)).find((x) => x.name === i.tool) ?? (await this.pool.tools(server, sp.spec, true)).find((x) => x.name === i.tool);
       if (!t) return err("LO-301", `${server} has no tool named ${String(i.tool).slice(0, 80)}`);
-      return { api_version: 1, inputSchema: t.inputSchema, description: t.description ?? "", annotations: t.annotations ?? {}, risk: t.annotations?.readOnlyHint === true ? "read" : sp.risk };
+      return { api_version: 1, inputSchema: t.inputSchema, description: t.description ?? "", annotations: t.annotations ?? {}, risk: sp.hints && t.annotations?.readOnlyHint === true ? "read" : sp.risk };
     });
   }
 
@@ -1488,7 +1701,7 @@ export class Gateway {
       const t = (await this.pool.tools(server, sp.spec)).find((x) => x.name === tool) ?? (await this.pool.tools(server, sp.spec, true)).find((x) => x.name === tool);
       if (!t) return err("LO-301", `${server} has no tool named ${tool.slice(0, 80)}`);
       // §7.4 rule 8: a write-risk server's mutating tools need the user's yes.
-      if (sp.risk === "write" && t.annotations?.readOnlyHint !== true) {
+      if (sp.risk === "write" && !(sp.hints && t.annotations?.readOnlyHint === true)) {
         const a = await this.allowWrites([server]);
         if (!a.ok) return err("LO-304", `${server}/${tool} writes: ${a.why}`);
       }
@@ -1499,6 +1712,31 @@ export class Gateway {
       const { res, cut } = capText(raw, max);
       await this.ev(this.sid ?? "", "tool", { tool: "loadout_call", name: `${server}/${tool}`, loadout: true, planned: true, ms: this.now() - t0, ...(cut ? { cut_chars: cut } : {}) });
       return { ...res, _meta: { ...((res._meta as object | undefined) ?? {}), loadout: { server, tool, ms: this.now() - t0 } } } as Out;
+    });
+  }
+
+  // SIMPLIFY §10: a phase worker may pull up to 3 more skill cards, the card text only, never the full file.
+  card(i: { run_id: unknown; phase: unknown; need: unknown }) {
+    return this.tool("loadout_card", async () => {
+      const r = await this.runOf(i.run_id);
+      if ("error" in r) return r;
+      const { s, run } = r;
+      const p = run.phases.find((x) => x.key === i.phase);
+      if (!p || p.status !== "running") return err("LO-201", "that phase is not running");
+      if (typeof i.need !== "string" || !i.need.trim()) return err("LO-101", "need must be a few words saying what you need");
+      const left = MAX_PHASE_CARDS - (p.cards?.length ?? 0);
+      if (left <= 0) return err("LO-404", `this phase already has its ${MAX_PHASE_CARDS} extra cards`);
+      const ranked = rank(i.need.slice(0, 300), this.registry, new Set([...p.skills, ...(p.cards ?? [])])).filter((c) => this.registry.items.get(c.id)?.type === "skill");
+      const blocked = await this.blocked(ranked.map((c) => c.id), s.project_dir);
+      for (const c of ranked) {
+        const card = blocked.has(c.id) ? undefined : await readyCard(this.home, this.registry.items.get(c.id)!);
+        if (!card) continue;
+        p.cards = [...(p.cards ?? []), c.id];
+        await saveRun(s.project_dir, run);
+        await this.ev(s.session_id, "card", { run_id: run.run_id, phase: p.key, id: c.id });
+        return { api_version: 1, cards: [{ id: c.id, card: card.text }], left: left - 1 };
+      }
+      return { api_version: 1, cards: [], left };
     });
   }
 
@@ -1589,7 +1827,10 @@ export class Gateway {
       const ids = [...new Set(Array.isArray(i.ids) ? i.ids.map(String).slice(0, 8) : [])].filter((id) => (s.active.mcp ?? []).includes(id));
       s.active.mcp = (s.active.mcp ?? []).filter((m) => !ids.includes(m));
       await saveSession(this.home, s);
-      for (const id of ids) if (!(await this.usedElsewhere(id, s.session_id))) await this.pool.stop(id);
+      for (const id of ids) {
+        this.warming.delete(`${s.project_dir}\0${id}`);
+        if (!(await this.usedElsewhere(id, s.session_id))) await this.pool.stop(id);
+      }
       return { api_version: 1, active: s.active.mcp };
     });
   }
@@ -1605,6 +1846,9 @@ export class Gateway {
         p.applied.length ? "Activated:" : "Nothing was activated.",
         ...p.applied.map((a) => `- \`${a.id}\`${a.reason ? `: ${a.reason}` : ""}`),
       ];
+      const run = s.run_id ? await loadRun(s.project_dir, s.run_id).catch(() => undefined) : undefined;
+      const pulled = (run?.phases ?? []).flatMap((x) => (x.cards ?? []).map((id) => `- phase ${x.key}: \`${id}\``));
+      if (pulled.length) lines.push("", "Skill cards the phase workers pulled:", ...pulled);
       if (p.dropped.length) lines.push("", "Asked for but not activated:", ...p.dropped.map((d) => `- \`${d.id}\`: ${d.why}`));
       if (p.warnings.length) lines.push("", "Notes:", ...p.warnings.map((w) => `- ${w}`));
       return { api_version: 1, explanation_markdown: lines.join("\n"), items: p.applied, rejected: p.dropped, fallbacks: p.fallback ? ["keyword fallback"] : [] };
@@ -1621,6 +1865,7 @@ export class Gateway {
   release(): Promise<void> {
     return this.serial(async () => {
       await this.pool.stopAll().catch(() => {});
+      this.warming.clear();
       for (const sid of this.sids) await releaseSession(this.ctx(sid)).catch((e) => log(`release ${sid}: ${e}`));
     });
   }

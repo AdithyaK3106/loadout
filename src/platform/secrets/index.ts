@@ -105,11 +105,13 @@ export function backendInfo(deps: SecretsDeps = secretsDeps): { name: BackendNam
 export function selectBackend(deps: SecretsDeps = secretsDeps): Backend & { warn: boolean } {
   const name = pickBackend(deps);
   const impl = { keychain: keychainBackend, dpapi: dpapiBackend, libsecret: libsecretBackend, file: fileBackend }[name](deps);
+  // A value saved over ssh or cron went to the file (no D-Bus there): a desktop session must still find it, and rm must remove it.
+  const other = name === "libsecret" ? fileBackend(deps) : undefined;
   return {
     name,
     warn: name === "file",
-    get: async (k) => (assertKey(k), impl.get(k)),
+    get: async (k) => (assertKey(k), (await impl.get(k)) ?? (await other?.get(k).catch(() => undefined))),
     set: async (k, v) => (assertKey(k), impl.set(k, v)),
-    delete: async (k) => (assertKey(k), impl.delete(k)),
+    delete: async (k) => (assertKey(k), await impl.delete(k), await other?.delete(k).catch(() => {})),
   };
 }

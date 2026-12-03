@@ -48,7 +48,7 @@ function getEnv(env: Record<string, string | undefined>, name: string, platform:
 }
 
 // Bare names fall through to the runtime's own lookup, which searches the cwd first on Windows (libuv), so system tools get absolute paths.
-const system32 = (env: Os["env"], exe: string) =>
+export const system32 = (env: Os["env"], exe: string) =>
   pathFor("win32").join(getEnv(env, "SystemRoot", "win32") || "C:\\Windows", "System32", exe);
 
 function defaultIsExec(p: string): boolean {
@@ -75,7 +75,7 @@ function resolveCommand(command: string, os: Os, isExec: (p: string) => boolean)
     : (getEnv(os.env, "PATH", os.platform) ?? "")
         .split(win ? ";" : ":")
         .filter(Boolean)
-        .map((d) => p.join(d, command));
+        .map((d) => p.join(win ? d.replace(/^"(.*)"$/, "$1") : d, command));
   for (const base of bases) for (const e of exts) if (isExec(base + e)) return base + e;
   return undefined;
 }

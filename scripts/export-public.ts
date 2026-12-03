@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 // Copies the part of this private repo that may be published into a checkout of the public one
 // (docs/RELEASING.md). Allowlist: a new file stays private until it is listed here.
 export const ALLOW: readonly string[] = [".github/", "assets/", "docs/", "evals/", "registry/", "scripts/", "src/", "test/", "package.json", "bun.lock", "tsconfig.json", "README.md", "CONTRIBUTING.md", "LICENSE", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes"];
-export const DENY: readonly string[] = ["docs/superpowers/", "docs/ingest-manifest.yaml"];
+export const DENY: readonly string[] = ["docs/superpowers/", "docs/ingest-manifest.yaml", "docs/agents/", "docs/NIGHT-DECISIONS.md", "docs/NIGHT-QUESTIONS.md", "docs/NIGHT-SUMMARY.md", "docs/REVIEW-2026-12-02.md"];
 // Marks a folder this script filled, so it never empties some other git checkout.
 const MARKER = ".loadout-public";
 
@@ -74,7 +74,7 @@ const KEYS = [/sk-ant-[A-Za-z0-9_-]{20,}/, /ghp_[A-Za-z0-9]{30,}/, /github_pat_[
 export function privateStrings(src: string): Private {
   const root = resolve(src);
   const replace: [string, string][] = [[root, "/work/loadout"], [dirname(root), "/work"], [homedir(), "/home/user"]];
-  const emails = [...git(src, "log", "--format=%ae%n%ce").split("\n"), git(src, "config", "user.email")].map((e) => e.trim()).filter((e) => e && !/noreply/.test(e));
+  const emails = [...git(src, "log", "--format=%ae%n%ce").split("\n"), (() => { try { return git(src, "config", "user.email"); } catch { return ""; } })()].map((e) => e.trim()).filter((e) => e && !/noreply/.test(e));
   // shortcut: a folder directly under / ("/data") is not rewritten, to leave unrelated paths alone.
   const paths = replace.filter(([p]) => p.split(sep).filter(Boolean).length > 1);
   return { replace: paths, forbid: [...paths.map(([p]) => p), ...new Set(emails), ...KEYS] };

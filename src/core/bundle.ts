@@ -6,7 +6,8 @@ import { writeTar } from "./library/tar";
 
 // ARCH §11 support-bundle: what a bug report needs, and nothing that must stay on this machine (FR-S4). Files are picked by
 // name: config.json (hook token), secrets, session state (prompt text), backups and the library are never opened for packing.
-const KEY = /token|secret|passw|api[_-]?key|authorization|credential/i;
+// token counts (input_tokens, max_tokens...) are numbers, not credentials
+const KEY = /(?<!(input|output|total|max|prompt|completion)_)tokens?|secret|passw|api[_-]?key|authorization|credential/i;
 const URL_LOGIN = /(\w+:\/\/)[^\s/"'@]+@/g;
 const DAY = /(\d{4}-\d{2}-\d{2})/;
 
@@ -20,7 +21,7 @@ export async function supportBundle(o: BundleOpts): Promise<string[]> {
   const text = (s: string) => {
     let t = hook ? s.replaceAll(hook, "[redacted]") : s;
     t = t.replace(SECRET, "[redacted]").replace(BEARER, "[redacted]").replace(URL_LOGIN, "$1[redacted]@");
-    return t.replaceAll(o.userHome, "~").replaceAll(JSON.stringify(o.userHome).slice(1, -1), "~");
+    return o.userHome ? t.replaceAll(o.userHome, "~").replaceAll(JSON.stringify(o.userHome).slice(1, -1), "~") : t;
   };
   // Under "env" every value goes (names stay): an MCP server's variables are where its credentials live.
   const walk = (v: unknown, hide = false): unknown => {

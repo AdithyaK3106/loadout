@@ -5,7 +5,7 @@ const one = (s: string, n: number) => s.replace(/[\u0000-\u001f\u007f]+/g, " ").
 const label = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
 
 // PRD §8.3. Only registry names, the gateway's own words and the scout's cleaned goal appear.
-export function checkpointCard(run: Run, writeServers: string[] = []): string {
+export function checkpointCard(run: Run, writeServers: string[] = [], cost?: string): string {
   const lines = [`LOADOUT PLAN · run ${run.run_id} · "${one(run.title ?? run.phases[0]?.goal ?? "", 60)}"`];
   run.phases.forEach((p) => {
     const done = p.status === "done" ? `✔ done → ${p.handoff.path}` : "";
@@ -16,6 +16,7 @@ export function checkpointCard(run: Run, writeServers: string[] = []): string {
   if (writeServers.length) lines.push(`Write access: ${writeServers.join(", ")} (approving the plan lets them change things)`);
   const groups = [...new Set(run.phases.flatMap((p) => p.parallel_group ?? []))].map((g) => run.phases.filter((p) => p.parallel_group === g).map((p) => p.key)).filter((k) => k.length > 1);
   lines.push(groups.length ? `Parallel: ${groups.map((k) => k.join(" and ")).join("; ")}. Everything else runs one after another.` : "Phases run one after another.");
+  if (cost) lines.push(cost);
   return lines.join("\n");
 }
 

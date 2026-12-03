@@ -58,6 +58,19 @@ test("a compiled binary reports the baked version", async () => {
   expect(new TextDecoder().decode(r.stdout).trim()).toBe("loadout v9.8.7");
 }, 60_000);
 
+test("a signing key that is missing or wrong stops the release before any binary is compiled", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const other = generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const outdir = fs.mkdtempSync(path.join(os.tmpdir(), "rel-early-"));
+  dirs.push(outdir);
+  let compiled = 0;
+  const build = async () => void compiled++;
+  await expect(releaseBuild({ version: "v1.0.0", outdir, build, signingKey: pem, publicKey: other })).rejects.toThrow("does not match");
+  await expect(releaseBuild({ version: "v1.0.0", outdir, build, publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64") })).rejects.toThrow("LOADOUT_SIGNING_KEY");
+  expect(compiled).toBe(0);
+});
+
 test("release signing: the signature verifies, a key that does not match stops the build, and the SBOM lists the dependencies", async () => {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const pub = publicKey.export({ type: "spki", format: "der" }).toString("base64");

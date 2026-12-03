@@ -117,3 +117,22 @@ test("library export and import through the CLI", async () => {
   expect(await libraryCmd(["import"], env(dst))).toBe(2);
   expect(await libraryCmd(["import", path.join(d, "missing")], env(dst))).toBe(1);
 });
+
+test("quiet swallows stdout, restores it, and turns a nonzero exit into a failure (doctor --fix --json stays clean)", async () => {
+  const { quiet } = await import("../../../src/cli/registry");
+  const w = process.stdout.write;
+  const seen: string[] = [];
+  process.stdout.write = ((s: string) => (seen.push(String(s)), true)) as typeof process.stdout.write;
+  let inner: typeof w | undefined;
+  let err: unknown;
+  try {
+    await quiet(async () => (inner = process.stdout.write, process.stdout.write("noise\n"), 0));
+    await quiet(async () => 1).catch((e) => (err = e));
+  } finally {
+    const restored = process.stdout.write;
+    process.stdout.write = w;
+    expect(restored).not.toBe(inner);
+  }
+  expect(seen).toEqual([]);
+  expect((err as Error).message).toBe("exit 1");
+});

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { libraryDir, linkName } from "../activators/skills";
 import { claudeJson, type ClaudeOpts, type ClaudeOut } from "../claude";
 import type { RegistryItem } from "../types";
-import { type Card, cardDir, MAX_CARD_CHARS, newCard, saveCard, type Score, skillMd } from "./store";
+import { type Card, cardDir, descriptionOf, MAX_CARD_CHARS, newCard, saveCard, type Score, skillMd } from "./store";
 
 // DOGFOOD #44: Sonnet writes a card once, then a side-by-side test (the same tasks answered with the card and with the full skill,
 // each answer judged against the task's rules) decides whether the card replaces the full skill.
@@ -64,13 +64,14 @@ export async function makeCard(home: string, item: RegistryItem, ask: Ask = clau
   if ("why" in t) return { id: item.id, ok: false, why: `tasks: ${t.why}`, costUsd: cost.usd };
   cost.usd += t.costUsd;
   const tasks = t.value.tasks.filter((x) => x.prompt && x.rules?.length).slice(0, 3);
+  if (!tasks.length) return { id: item.id, ok: false, why: "tasks: none usable", costUsd: cost.usd };
   const card = newCard(item, c.value.card, now());
   const sc = await score(ask, tasks, card.text, cost);
   const sf = typeof sc === "string" ? sc : await score(ask, tasks, full, cost);
   if (typeof sc === "string" || typeof sf === "string") return { id: item.id, ok: false, why: String(typeof sc === "string" ? sc : sf), costUsd: cost.usd };
   card.verified = { at: now().toISOString(), card: sc, full: sf };
-  const ok = sc.passed >= sf.passed;
-  const description = /^description:\s*(.+)$/m.exec(full)?.[1]?.replace(/^["']|["']$/g, "") ?? item.summary;
+  const ok = sc.of > 0 && sf.of > 0 && sc.passed >= sf.passed;
+  const description = descriptionOf(full, item.summary);
   await saveCard(home, card, ok ? skillMd(linkName(item.id), description, card, join(libraryDir(home, item.id), "SKILL.md")) : undefined);
   return { id: item.id, card, ok, ...(ok ? {} : { why: `card scored ${sc.passed}/${sc.of}, full skill ${sf.passed}/${sf.of}` }), costUsd: cost.usd };
 }

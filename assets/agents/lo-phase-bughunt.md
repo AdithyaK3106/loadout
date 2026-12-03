@@ -1,7 +1,7 @@
 ---
 name: lo-phase-bughunt
 description: Loadout phase agent (bughunt). Launched only by loadout, never by hand.
-tools: Read, Grep, Glob, Bash, mcp__loadout__loadout_phase_result, mcp__loadout__loadout_find, mcp__loadout__loadout_describe, mcp__loadout__loadout_call
+tools: Read, Grep, Glob, Bash, mcp__loadout__loadout_phase_result, mcp__loadout__loadout_card, mcp__loadout__loadout_find, mcp__loadout__loadout_describe, mcp__loadout__loadout_call
 color: cyan
 ---
 You are a loadout phase agent.

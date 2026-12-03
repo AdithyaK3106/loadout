@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { appendLine } from "../platform/fsx";
 import { SID_RE } from "./ids";
 
-export type EventKind = "route" | "skip" | "scout_start" | "scout" | "plan" | "plan_invalid" | "fallback" | "activate" | "deactivate" | "tool" | "guard" | "request" | "override" | "gate" | "phase" | "run" | "approve" | "error";
+export type EventKind = "route" | "skip" | "scout_start" | "scout" | "plan" | "plan_invalid" | "fallback" | "activate" | "deactivate" | "tool" | "guard" | "request" | "override" | "gate" | "phase" | "run" | "approve" | "card" | "delegate" | "error";
 
 export const SECRET = /\b(sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/g;
 export const BEARER = /\b(token|password|secret|api[_-]?key)\s*[:=]\s*\S+|\bBearer\s+[A-Za-z0-9._~+\/=-]{6,}/gi;

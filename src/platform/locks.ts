@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleepReal } from "node:timers/promises";
 import { LoadoutError } from "./errors";
+import { pidAlive } from "./proc";
 
 export interface LockDeps {
   now: () => number;
@@ -14,15 +15,7 @@ export interface LockDeps {
 export const lockDeps: LockDeps = {
   now: Date.now,
   sleep: (ms) => sleepReal(ms),
-  isAlive: (pid) => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (err) {
-      // EPERM: the process exists but belongs to someone else
-      return (err as NodeJS.ErrnoException).code !== "ESRCH";
-    }
-  },
+  isAlive: pidAlive,
 };
 
 const STALE_MS = 30_000;
@@ -87,7 +80,7 @@ async function reclaim(lockDir: string, deps: LockDeps): Promise<boolean> {
         throw e;
       },
     );
-    if (moved) await rm(aside, { recursive: true, force: true });
+    if (moved) await rm(aside, { recursive: true, force: true }).catch(() => {}); // the lock is already gone; a leftover aside folder must not fail the caller
     return moved;
   } finally {
     await rm(guard, { recursive: true, force: true }).catch(() => {});

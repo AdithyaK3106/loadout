@@ -54,6 +54,6 @@ const sub = (v: string, x: McpVars) => v.replace(/\$\{(project_dir|project_data|
 const unresolved = (v: string, x: McpVars) => /\$\{lsp\}/.test(v) && !x.lsp;
 // A prepare step that needs a value loadout does not know (no language detected) is skipped: the server then infers it itself.
 export function expandMcp<M extends McpActivation>(m: M, x: McpVars): M {
-  const prepare = m.prepare && !m.prepare.args.some((a) => unresolved(a, x)) ? { args: m.prepare.args.map((a) => sub(a, x)), unless: m.prepare.unless } : undefined;
+  const prepare = m.prepare && ![...m.prepare.args, m.prepare.unless].some((a) => unresolved(a, x)) ? { args: m.prepare.args.map((a) => sub(a, x)), unless: sub(m.prepare.unless, x) } : undefined;
   return { ...m, args: m.args.map((a) => sub(a, x)), env: Object.fromEntries(Object.entries(m.env).map(([k, v]) => [k, sub(v, x)])), prepare };
 }

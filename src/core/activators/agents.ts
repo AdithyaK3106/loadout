@@ -1,9 +1,10 @@
 import { join } from "node:path";
 import { placeAgent } from "../../platform/links";
+import { assertId, libKey } from "../types";
 import { type ActCtx, agentsDir, linkName, osFor, update, warn } from "./skills";
 
 // An agent item is one file in the library: library/<id with __>.md
-export const agentLibraryFile = (home: string, id: string) => join(home, "library", `${id.replaceAll("/", "__")}.md`);
+export const agentLibraryFile = (home: string, id: string) => join(home, "library", `${libKey(id)}.md`);
 
 export async function activateAgents(ids: string[], ctx: ActCtx): Promise<{ id: string; name: string; path: string }[]> {
   const out: { id: string; name: string; path: string }[] = [];
@@ -12,6 +13,7 @@ export async function activateAgents(ids: string[], ctx: ActCtx): Promise<{ id: 
       for (const id of ids) {
         const name = linkName(id);
         try {
+          assertId(id);
           const e = l.links[name];
           if (e && e.id !== id) throw new Error(`name clash with ${e.id}`);
           // placeAgent also covers L-1 (identical orphan adopted) and L-2 (deleted file placed again).

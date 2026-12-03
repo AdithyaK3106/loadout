@@ -10,7 +10,7 @@ For each release, with the private tree committed and a clone of the public repo
 3. Tag in the public clone only.
 
 ## Once: the signing key
-`bun scripts/release-keygen.ts` writes a private key outside the repo and prints what to do: add it as a secret of the public repository `LOADOUT_SIGNING_KEY` and paste the public half into `src/core/release-key.ts`. Until then releases are unsigned and `loadout self-update` refuses to run. Once the public key is committed, a release build without the matching secret fails.
+`bun scripts/release-keygen.ts` writes a private key outside the repo and prints what to do: add it as a secret of the public repository `LOADOUT_SIGNING_KEY` and paste the public half into `src/core/release-key.ts`. Until then releases are unsigned and `loadout ai update` refuses to run. Once the public key is committed, a release build without the matching secret fails.
 
 ## Each release
 CI's `clean-install` job installs the built binary with the real install script on a fresh Linux, macOS and Windows machine and uninstalls it again (`bun scripts/clean-install.ts`).
@@ -28,5 +28,12 @@ Each release carries `manifest.json`, `manifest.json.sig` and `sbom.cdx.json` (C
    - a task prompt shows the loadout message and links a skill; `/loadout-why` explains it; ending the session removes the links,
    - `loadout uninstall` leaves `settings.json` with the same settings as before install (it may be reformatted, and a `.bak` stays).
 6. Note the result for each system in `docs/SCORECARD.md`.
+
+## npm packages (optional, after the GitHub release)
+`getloadout` is a small shim; the binary comes from `getloadout-linux-x64`, `getloadout-darwin-arm64` or `getloadout-win32-x64`. Nothing publishes them automatically.
+
+1. `gh release download vX.Y.Z -R AdithyaK3106/loadout -D dist/release` with `dist/release` empty or absent
+2. `bun scripts/npm-pack.ts vX.Y.Z` (checks the version and `SHA256SUMS`, writes `dist/npm/`).
+3. `npm login`, then publish the three platform folders first and the wrapper last: `npm publish dist/npm/getloadout-linux-x64`, then the other two, then `npm publish dist/npm/getloadout`. A prerelease version needs `--tag beta` on each. Publish Linux and macOS from Linux or macOS: Windows loses the executable bit.
 
 Install scripts honor `LOADOUT_VERSION`, `LOADOUT_INSTALL_DIR`, `LOADOUT_BASE_URL` (for a mirror or a test server) and `HTTPS_PROXY`.

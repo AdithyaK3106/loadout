@@ -5,16 +5,17 @@ import { LoadoutError } from "../../platform/errors";
 import { readJsonWithBak, writeJsonAtomic } from "../../platform/fsx";
 import { withLock } from "../../platform/locks";
 import { hashSource, itemSource } from "../registry/lock";
-import type { Registry, RegistryItem } from "../types";
+import { libKey, type Registry, type RegistryItem } from "../types";
 import { readTarGz } from "./tar";
 
+export const MAX_LICENSE = 256 * 1024; // license text is metadata the pin cannot vouch for, so it is capped
 const MAX_DOWNLOAD = 50 * 1024 * 1024;
 const LICENSE_RE = /^(LICENSE|LICENCE|COPYING|UNLICENSE)([-.][\w.-]+)?$/i;
 const loopback = (u: URL) => ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname);
 
 // https only; plain http is allowed for loopback so tests can serve archives locally.
 // `idleMs` limits silence, not the whole download: a 110 MB binary on a slow link takes minutes (DOGFOOD #80).
-export async function fetchBytes(url: string, max = MAX_DOWNLOAD, idleMs = 30_000): Promise<Uint8Array> {
+export async function fetchBytes(url: string, max = MAX_DOWNLOAD, idleMs = 30_000, headers?: Record<string, string>): Promise<Uint8Array> {
   const u = new URL(url);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && loopback(u))) throw new LoadoutError("LO-506", `refusing non-https url ${u.origin}`, { url });
   const abort = new AbortController();
@@ -23,7 +24,7 @@ export async function fetchBytes(url: string, max = MAX_DOWNLOAD, idleMs = 30_00
     clearTimeout(timer);
     timer = setTimeout(() => abort.abort(new LoadoutError("LO-506", `download stalled for ${idleMs / 1000} s`, { url })), idleMs);
   };
-  const get = (to: URL) => (alive(), fetch(to, { signal: abort.signal, redirect: "manual" }));
+  const get = (to: URL) => (alive(), fetch(to, { signal: abort.signal, redirect: "manual", ...(headers ? { headers } : {}) }));
   // Redirects are followed by hand so a downgrade is refused before the request is made.
   try {
     let res = await get(u);
@@ -31,7 +32,9 @@ export async function fetchBytes(url: string, max = MAX_DOWNLOAD, idleMs = 30_00
       const loc = res.headers.get("location");
       const next = loc ? new URL(loc, u) : undefined;
       if (!next || hop >= 3) throw new LoadoutError("LO-506", "too many or empty redirects", { url });
-      if (next.protocol !== "https:" && !(next.protocol === "http:" && loopback(next))) throw new LoadoutError("LO-506", `redirect to non-https url ${next.origin} refused`, { url });
+      void res.body?.cancel().catch(() => {}); // free the redirect response's socket
+      // Loopback http is for tests that serve archives locally: only a request that started on loopback may follow it.
+      if (next.protocol !== "https:" && !(next.protocol === "http:" && loopback(next) && loopback(u))) throw new LoadoutError("LO-506", `redirect to non-https url ${next.origin} refused`, { url });
       res = await get(next);
     }
     if (!res.ok || !res.body) throw new LoadoutError("LO-506", `download failed: HTTP ${res.status}`, { url });
@@ -52,7 +55,22 @@ export async function fetchBytes(url: string, max = MAX_DOWNLOAD, idleMs = 30_00
 export type SyncStatus = "fetched" | "present" | "exists-different" | "no-source";
 export interface SyncEnv { base?: string; get?: (url: string) => Promise<Uint8Array> }
 
-export const libKey = (id: string) => id.replaceAll("/", "__");
+// Items from one repo@commit share one download within a sync run. Only the last few archives are kept, so memory stays bounded.
+export function memoGet(get: (url: string) => Promise<Uint8Array> = fetchBytes, keep = 3): (url: string) => Promise<Uint8Array> {
+  const cache = new Map<string, Promise<Uint8Array>>();
+  return (url) => {
+    let p = cache.get(url);
+    if (!p) {
+      p = get(url);
+      p.catch(() => cache.delete(url)); // a failure is retried, not remembered
+      cache.set(url, p);
+      if (cache.size > keep) cache.delete(cache.keys().next().value!);
+    }
+    return p;
+  };
+}
+
+export { libKey };
 export const libraryJson = (home: string) => join(home, "library", "library.json");
 
 export async function syncItem(home: string, item: RegistryItem, env: SyncEnv = {}): Promise<SyncStatus> {
@@ -61,7 +79,12 @@ export async function syncItem(home: string, item: RegistryItem, env: SyncEnv = 
   if (!s || !dest) return "no-source";
   const have = await hashSource(dest);
   if (have === s.sha256) return "present";
-  if (await lstat(dest).then(() => true, () => false)) return "exists-different"; // F3: never overwrite
+  // F3: never overwrite the user's content. A copy that still equals what was recorded when it was fetched is ours, so a moved pin replaces it.
+  const exists = await lstat(dest).then(() => true, () => false);
+  if (exists) {
+    const rec = (await readJsonWithBak<Record<string, { sha256?: string }>>(libraryJson(home)))?.value?.[item.id]?.sha256;
+    if (!have || have !== rec) return "exists-different";
+  }
   const gz = await (env.get ?? fetchBytes)(`${env.base ?? "https://codeload.github.com"}/${s.repo}/tar.gz/${s.commit}`);
   let entries;
   try {
@@ -70,13 +93,14 @@ export async function syncItem(home: string, item: RegistryItem, env: SyncEnv = 
     throw new LoadoutError("LO-507", `bad archive for ${item.id}: ${e instanceof Error ? e.message : e}`, { id: item.id });
   }
   const content = entries.filter((e) => e.path === s.path || e.path.startsWith(`${s.path}/`));
-  const license = entries.find((e) => LICENSE_RE.test(e.path));
+  const found = entries.find((e) => LICENSE_RE.test(e.path))?.data;
+  const license = found && found.length <= MAX_LICENSE ? found : undefined;
   if (!content.length) throw new LoadoutError("LO-507", `${s.path} is not in the archive for ${item.id}`, { id: item.id });
-  return installContent(home, item, content.map((e) => ({ rel: e.path === s.path ? "" : e.path.slice(s.path.length + 1), data: e.data, mode: e.mode })), license?.data);
+  return installContent(home, item, content.map((e) => ({ rel: e.path === s.path ? "" : e.path.slice(s.path.length + 1), data: e.data, mode: e.mode })), license, exists);
 }
 
 // rel "" means the item is one file. Hash check, record, license and rename are shared by sync and import.
-export async function installContent(home: string, item: RegistryItem, content: { rel: string; data: Uint8Array; mode: number }[], license?: Uint8Array): Promise<"fetched"> {
+export async function installContent(home: string, item: RegistryItem, content: { rel: string; data: Uint8Array; mode: number }[], license?: Uint8Array, replace = false): Promise<"fetched"> {
   const s = item.source!;
   const dest = itemSource(home, item)!;
   const lib = join(home, "library");
@@ -95,11 +119,17 @@ export async function installContent(home: string, item: RegistryItem, content: 
       }
     const got = await hashSource(stage);
     if (got !== s.sha256) throw new LoadoutError("LO-507", `hash mismatch for ${item.id}: expected ${s.sha256}, got ${got}`, { id: item.id });
-    // Record and license first: if one fails nothing is placed and a rerun retries; once the item is in place there is nothing left to do.
-    await record(home, item, license);
     await mkdir(dirname(dest), { recursive: true });
+    if (replace) await rm(dest, { recursive: true, force: true }); // only after the new content passed its pin
     // shortcut: rename can replace a file that appeared at dest after the caller's check; the CLI is the only writer.
     await rename(stage, dest);
+    // Record after placing, so a failed rename leaves no record; if the record fails the item is taken out again and a rerun retries.
+    try {
+      await record(home, item, license);
+    } catch (e) {
+      await rm(dest, { recursive: true, force: true }).catch(() => {});
+      throw e;
+    }
   } catch (e) {
     await rm(stage, { recursive: true, force: true }).catch(() => {});
     throw e;

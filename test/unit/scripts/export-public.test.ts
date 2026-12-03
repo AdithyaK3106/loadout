@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { exportPublic, type Private } from "../../../scripts/export-public";
+import { exportPublic, privateStrings, type Private } from "../../../scripts/export-public";
 
 const dirs: string[] = [];
 afterEach(async () => { for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
@@ -28,7 +28,7 @@ async function repo(files: Record<string, string | Uint8Array>): Promise<string>
 
 test("exports allowed files only", async () => {
   const keep = ["src/a.ts", "README.md", "docs/FAQ.md", ".gitattributes"];
-  const drop = [".planning/x.md", "CLAUDE.md", "docs/superpowers/s.md", "docs/ingest-manifest.yaml", "notes.txt"];
+  const drop = [".planning/x.md", "CLAUDE.md", "docs/superpowers/s.md", "docs/ingest-manifest.yaml", "notes.txt", "docs/NIGHT-SUMMARY.md", "docs/REVIEW-2026-12-02.md", "docs/agents/domain.md"];
   const src = await repo(Object.fromEntries([...keep, ...drop].map((f) => [f, "x"])));
   await put(src, "src/untracked.ts", "x");
   const dest = await temp();
@@ -90,4 +90,17 @@ test("leaves nothing to commit when it finds a leak", async () => {
   const r = await exportPublic({ src, dest, private: { replace: [], forbid: ["me@private.test"] } });
   expect(r.leaks).toHaveLength(1);
   expect(await readdir(dest)).toEqual([".git"]);
+});
+
+test("privateStrings tolerates a repo with no user.email configured", async () => {
+  const src = await repo({ "a.txt": "x" });
+  git(src, "-c", "user.email=me@example.org", "-c", "user.name=me", "commit", "-qm", "c");
+  const keep = { g: process.env.GIT_CONFIG_GLOBAL, n: process.env.GIT_CONFIG_NOSYSTEM };
+  process.env.GIT_CONFIG_GLOBAL = join(src, "no-such-config");
+  process.env.GIT_CONFIG_NOSYSTEM = "1";
+  try {
+    expect(privateStrings(src).forbid).toContain("me@example.org");
+  } finally {
+    for (const [k, v] of [["GIT_CONFIG_GLOBAL", keep.g], ["GIT_CONFIG_NOSYSTEM", keep.n]] as const) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
 });

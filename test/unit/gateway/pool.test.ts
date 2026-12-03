@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import path from "node:path";
+import { waitFor } from "../../helpers/wait";
 import { Pool, type ServerSpec } from "../../../src/gateway/downstream/pool";
 
 const FAKE = path.resolve("test/fixtures/mcp-fake.ts");
@@ -45,7 +46,7 @@ test("at the limit the least recently used server stops to make room", async () 
 test("an idle server is stopped", async () => {
   const p = mk({ idleMs: 100 });
   await p.call("s/idle", spec(), "echo", { text: "a" });
-  await Bun.sleep(400);
+  await waitFor(() => p.running().length === 0, 10_000, "idle stop");
   expect(p.running()).toEqual([]);
   expect(text(await p.call("s/idle", spec(), "echo", { text: "B" }))).toBe("b"); // starts again on demand
 }, 20_000);
@@ -67,7 +68,7 @@ test("a server that cannot start is LO-401; one that keeps dying is refused for 
 test("a crash mid-call is an error, and the next call starts the server again", async () => {
   const p = mk();
   await expect(p.call("s/die", spec(), "die", {})).rejects.toBeTruthy();
-  await Bun.sleep(100);
+  await waitFor(() => !p.running().includes("s/die"), 5000, "crashed server dropped");
   expect(text(await p.call("s/die", spec(), "echo", { text: "Back" }))).toBe("back");
 }, 30_000);
 
@@ -82,7 +83,7 @@ test("stopping on purpose (idle, eviction, deactivate) never counts toward the r
 test("a server with a call in flight is not evicted to make room", async () => {
   const p = mk({ max: 1, callTimeoutMs: 3000 });
   const slow = p.call("s/a", spec(), "slow", {});
-  await Bun.sleep(600); // started and busy
+  await waitFor(() => (p as any).live.get("s/a")?.busy > 0, 10_000, "s/a busy"); // started and busy
   await expect(p.call("s/b", spec(), "echo", { text: "a" })).rejects.toMatchObject({ code: "LO-404" });
   expect(p.running()).toEqual(["s/a"]);
   await slow.catch(() => {});
@@ -93,3 +94,33 @@ test("a tool added after the first listing is found by refreshing", async () => 
   const first = await p.tools("s/list", spec());
   expect(await p.tools("s/list", spec(), true)).toHaveLength(first.length);
 });
+
+test("D7: a busy server is not swept as idle", async () => {
+  const p = mk({ idleMs: 100, callTimeoutMs: 5000 });
+  await p.tools("s/busy", spec());
+  const slow = p.call("s/busy", spec(), "slow", {});
+  await waitFor(() => (p as any).live.get("s/busy")?.busy > 0, 5000, "s/busy busy");
+  await Bun.sleep(400); // negative check: several sweeps (every 50 ms) must pass with the server busy
+  expect(p.running()).toEqual(["s/busy"]);
+  await p.stopAll();
+  await slow.catch(() => {});
+}, 20_000);
+
+test("D8: stop waits for a server that is still starting", async () => {
+  const p = mk();
+  const t = p.ensure("s/start", spec());
+  await p.stop("s/start");
+  await t;
+  expect(p.running()).toEqual([]);
+}, 20_000);
+
+test("stop on a still-starting server returns at once and closes it when the start completes", async () => {
+  const p = mk();
+  const slow: ServerSpec = { command: process.execPath, args: ["-e", `await Bun.sleep(1500); await import(${JSON.stringify(FAKE)})`], env: {}, risk: "read" };
+  const t = p.ensure("s/slowstart", slow);
+  const t0 = Date.now();
+  await p.stop("s/slowstart");
+  expect(Date.now() - t0).toBeLessThan(500);
+  await t;
+  await waitFor(() => p.running().length === 0, 5000, "closed after start");
+}, 20_000);

@@ -46,9 +46,14 @@ export async function hashSource(src: string): Promise<string | null> {
 
 export async function buildLock(home: string, reg: Registry, now = new Date()): Promise<Lock> {
   const items: Lock["items"] = {};
+  const rec = (await readJsonWithBak<Record<string, { sha256?: string }>>(join(home, "library", "library.json")).catch(() => undefined))?.value ?? {};
   for (const item of [...reg.items.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const src = itemSource(home, item);
-    if (src) items[item.id] = { type: item.type, sha256: await hashSource(src) };
+    if (!src) continue;
+    const got = await hashSource(src);
+    // A pinned item locks when its content equals the pin or the hash recorded when it was fetched (a verified older pin); anything else locks null, so a tampered item never becomes verified.
+    const ok = !item.source?.sha256 || got === item.source.sha256 || (got !== null && got === rec[item.id]?.sha256);
+    items[item.id] = { type: item.type, sha256: ok ? got : null };
   }
   return { schema_version: 1, built_at: now.toISOString(), items };
 }

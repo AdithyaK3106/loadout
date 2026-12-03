@@ -1,0 +1,223 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "prompt": "Add a pytest test for the slugify function in utils.py",
+   "coding": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "Write unit tests for the invoice calculator in billing.py and aim for good coverage",
+   "coding": true,
+   "expect": [
+    "engineering/testing-strategy"
+   ]
+  },
+  {
+   "prompt": "Use TDD to implement a function that parses ISO dates in dates.py",
+   "coding": true,
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ]
+  },
+  {
+   "prompt": "Implement the password strength checker using red green refactor",
+   "coding": true,
+   "expect": [
+    "obra/superpowers/test-driven-development"
+   ]
+  },
+  {
+   "prompt": "The login endpoint crashes with a 500 error when the email has a plus sign, find the root cause and fix it",
+   "coding": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "A test in this repo is failing intermittently, figure out why before changing anything",
+   "coding": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "My script throws a KeyError on the second run, help me debug it",
+   "coding": true,
+   "expect": [
+    "obra/superpowers/systematic-debugging"
+   ]
+  },
+  {
+   "prompt": "Build a pricing table component with CSS that does not look generic",
+   "coding": true,
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ]
+  },
+  {
+   "prompt": "Create a React component for a settings page with good visual design",
+   "coding": true,
+   "expect": [
+    "anthropics/skills/frontend-design"
+   ]
+  },
+  {
+   "prompt": "Rename the variable x to count in main.py",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Refactor the loop in parse() to use a list comprehension",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Add a docstring to every public function in utils.py",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Remove the unused imports from the project",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Format the codebase and fix the lint errors",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Run the tests and fix whatever fails",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Add a --verbose flag to the command line tool in cli.py",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Fix the off-by-one error in paginate()",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Update utils.py so slugify strips accents",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Delete the dead code in server.py",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "Bump the version number in package.json to 2.0.0",
+   "coding": true,
+   "expect": []
+  },
+  {
+   "prompt": "thanks",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "ok sounds good to me",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "perfect, nice work",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "what is a monad, in a sentence or two",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "why did you choose that",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "are you sure about that",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "can you say that again",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "what do you think about tabs versus spaces",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "explain what a race condition is",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "what is the difference between TCP and UDP",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "who invented the C language",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "give me three names for a coffee shop",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "how do I stay focused when working from home",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "what next",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "what does HTTP 418 mean",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "recommend a book about distributed systems",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "is Friday a good day to deploy, in your opinion",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "summarise what we have talked about so far",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "write a haiku about autumn, just show it here",
+   "coding": false,
+   "expect": []
+  },
+  {
+   "prompt": "what time zone should a global team standardise on",
+   "coding": false,
+   "expect": []
+  }
+ ]
+}

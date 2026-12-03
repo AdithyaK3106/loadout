@@ -63,7 +63,7 @@ describe("dpapi", () => {
   test("set runs protect and writes ciphertext file", async () => {
     const t = setup(R(0, "01000000d08c9ddf\n"));
     await dpapiBackend(t.deps).set("API_KEY", "v");
-    expect(t.calls[0].cmd).toBe("powershell.exe");
+    expect(t.calls[0].cmd).toBe("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"); // absolute: never found through PATH or the cwd
     expect(t.calls[0].args).toEqual(ARGS(PROTECT_PS));
     expect(t.calls[0].opts.input).toBe(T("v"));
     expect(t.calls[0].opts.timeoutMs).toBe(888);

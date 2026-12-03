@@ -5,10 +5,20 @@ export const RISKS = ["auth", "payments", "migration", "deletion", "security", "
 
 export type PhaseKind = (typeof PHASE_KINDS)[number];
 
+// The one id rule (schema, `loadout ai add`, both activators): charset [A-Za-z0-9._/-], no empty, `.` or `..` segment.
+export const validId = (id: string) => /^[A-Za-z0-9._/-]+$/.test(id) && id.split("/").every((x) => x && x !== "." && x !== "..");
+export function assertId(id: string): void {
+  if (!validId(id)) throw new Error(`invalid id ${id}`);
+}
+// Folder name of an id in the library. Ids with no `_` next to `_` or `/` (and none at the ends) keep `/` -> `__`. Any other id is written as `_` + id with `_` -> `_u` and `/` -> `_s`: it starts with `_`, which the first form never does, so no two ids share a folder.
+export const libKey = (id: string) => (/__|_\/|\/_|^_|_$/.test(id) ? "_" + id.replaceAll("_", "_u").replaceAll("/", "_s") : id.replaceAll("/", "__"));
+// Pre-fix folder name of every id; `migrateLibraryKeys` (library/migrate.ts) moves old copies to `libKey`.
+export const legacyLibKey = (id: string) => id.replaceAll("/", "__");
+
 const list = z.array(z.string()).default([]);
 
 export const RegistryItemSchema = z.object({
-  id: z.string().min(1).regex(/^[^_]/, "an id cannot start with _ (reserved for loadout folders)"),
+  id: z.string().refine(validId, "an id uses letters, digits, . _ - and /, with no empty, . or .. segment"),
   type: z.enum(["skill", "agent", "mcp", "mode", "piece", "template", "app"]),
   name: z.string().min(1),
   summary: z.string().max(120),

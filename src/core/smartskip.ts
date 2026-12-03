@@ -1,7 +1,7 @@
 import type { Lexicon } from "./lexicon";
 import { none, type Overrides } from "./overrides";
 
-export type Decision = { kind: "route" } | { kind: "skip"; reason: "machine" | "followup" | "raw" | "raw_default" | "checkpoint_reply" | "run_active" | "off" };
+export type Decision = { kind: "route" } | { kind: "skip"; reason: "machine" | "followup" | "raw" | "raw_default" | "offered" | "capped" | "checkpoint_reply" | "run_active" | "off" };
 export interface SkipState {
   vocab: string[];
   cronPrompts: string[];

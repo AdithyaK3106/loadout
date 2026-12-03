@@ -86,6 +86,15 @@ describe("writeFileAtomic / writeJsonAtomic", () => {
     expect(readJson(f)).toEqual({ v: 2 });
   });
 
+  test.skipIf(process.platform === "win32")("new .bak takes the main file's mode and leaves no tmp", async () => {
+    const d = tmp();
+    const f = path.join(d, "a.json");
+    fs.writeFileSync(f, '{"v":1}', { mode: 0o600 });
+    await writeJsonAtomic(f, { v: 2 });
+    expect(fs.statSync(f + ".bak").mode & 0o777).toBe(0o600);
+    expect(tmpLeft(d)).toEqual([]);
+  });
+
   test("undefined value rejects, main and .bak untouched", async () => {
     const f = path.join(tmp(), "a.json");
     await writeJsonAtomic(f, { v: 1 });

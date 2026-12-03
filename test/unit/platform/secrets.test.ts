@@ -182,6 +182,17 @@ describe("selectBackend", () => {
     expect(calls).toEqual([]);
   });
 
+  test("libsecret miss falls back to a value saved to the file (ssh/cron), rm clears both", async () => {
+    const { d, home } = mk("linux", true, () => ({ code: 1, stdout: "", stderr: "" }));
+    const f = selectBackend({ ...d, hasTool: () => false });
+    await f.set("KEY_A", "from-ssh");
+    const b = selectBackend(d);
+    expect(await b.get("KEY_A")).toBe("from-ssh");
+    await b.delete("KEY_A");
+    expect(await f.get("KEY_A")).toBeUndefined();
+    expect(fs.existsSync(path.join(home, "secrets.env"))).toBe(true);
+  });
+
   test("LO-505 no fallback to file", async () => {
     const { d, home } = mk("linux", true, () => ({ code: 1, stdout: "", stderr: "Could not connect" }));
     expect(await code(selectBackend(d).set("KEY_A", "v"))).toBe("LO-505");

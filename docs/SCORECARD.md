@@ -712,3 +712,22 @@ Phase 4 code review gate (standard depth, 21 files): 4 critical, 10 warning, 6 i
 - **Found by running it, not by tests:** switched-off plugins were missing from the list (the main thing the owner wanted back); a warning printed twice.
 - **Found by the review:** nine data-safety problems, among them a read-only settings file being rewritten, a settings backup landing in the user's git repo, and project skills being routed in every project. All fixed test-first. Its one possible critical was disproved by a live check.
 - **Process:** Superpowers brainstorm, plan, native execution, one review. The owner reshaped the design after the first version ("like the npx pickers"), which cost one spec and no code.
+
+## v0.3 simplification, overnight run (2026-12-02): slices 1 to 9
+- **Built:** the `loadout ai` command contract with plan and review tokens and one undo history, routing by default through the `loadout_route` tool, setup steps, monthly spend ledger with cap, cap dialog, start check, and the gateway hook backstop. Issues #23 to #31.
+- **Process (Superpowers):** tests written first and watched failing from slice 2 on. Slice 1 wrote tests and code together, so its RED was not seen. One plan per slice was not written; the issue body and spec section served as the plan.
+- **Reviews:** a read-only reviewer after slices found real faults that the green suite missed: trust granted without a token, repair undo deleting a settings file it could not read, an update installing a version nobody approved, the edit guard open while the scout ran, a paused gateway that never re-read the ledger (so "ignore this month" did nothing), and an approved big job ignoring the cap.
+- **Reviewer misses:** it called the current model prices wrong from older knowledge; the table was checked against the shipped model list instead. Its Haiku cache-read doubt is still open.
+- **CI:** two Windows failures, both timing (lock budget under 100 concurrent writes; one hook latency test on a slow runner).
+- **Not checked yet:** no real model run; whether the subagent transcript is fully written when `SubagentStop` fires.
+- **Tool friction:** a Claude Code safety check refused one multi-line script command it could not parse; writing the script to a file first worked.
+
+## v0.3 simplification: slices 10 to 14, definition of done (2026-12-03)
+
+- Slices 10-14 done (#32-#36): subagent skill names and cards, uninstall, old commands removed, dev mode and scripted scenarios, real-model run.
+- Layer one: eight scenarios in normal and bypass mode, scripted, in CI on three OSes.
+- Layer two (`bun test/e2e/labelled.ts`, Linux, Sonnet 5.5 main, 94 tools): routed 100% (need 95), false skips 0% (max 5), chat routed 0% (max 2), hook p95 36 ms measured from the stream (max 50), start check 29 ms (max 300), scout $0.0007 per routed prompt (max $0.01), expected add-ons missed 0, extra add-ons picked 6. Cost $1.79.
+- Haiku as main model: 80% routed. Cost $0.11.
+- Real-model cost for this run: about $3.2 (labelled runs $0.15 + $0.82 cut short + $1.79 + $0.11, fact probes $0.26).
+- Cut-short run: the usage limit hit mid-run and the runner counted the dead sessions as skips (45% routed). It now stops on a session that never reached the model.
+- Tools: Superpowers TDD held up for the slices; the read-only reviewer agent found real defects each time it ran (purge following a symlink, `doctor --json --fix` passing the read-only guard).

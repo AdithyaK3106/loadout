@@ -52,6 +52,18 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     expect(fs.readFileSync(path.join(home, ".profile"), "utf8").match(/export PATH/g)).toHaveLength(1);
   });
 
+  test("says it edited the PATH only when a profile changed, and stages nothing left behind", async () => {
+    const home = tmp();
+    const dir = path.join(home, "bin");
+    const none = await run(release(), home, dir, ["--no-setup"], { PATH: "/usr/bin:/bin" }); // no rc file exists
+    expect(none.stdout).not.toContain("added ");
+    expect(none.stdout).toContain("no shell profile found");
+    expect(fs.readdirSync(dir)).toEqual(["loadout"]);
+    fs.writeFileSync(path.join(home, ".profile"), "# mine\n");
+    expect((await run(release(), home, dir, ["--no-setup"], { PATH: "/usr/bin:/bin" })).stdout).toContain("added ");
+    expect((await run(release(), home, dir, ["--no-setup"], { PATH: "/usr/bin:/bin" })).stdout).toContain("already in your shell profile");
+  });
+
   test("a wrong checksum installs nothing", async () => {
     const home = tmp();
     const dir = path.join(home, "bin");

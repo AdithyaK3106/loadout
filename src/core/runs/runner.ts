@@ -3,6 +3,7 @@ import { linkName } from "../activators/skills";
 import { mcpOf, proxyable } from "../mcp";
 import type { IntentPlan, Registry } from "../types";
 import { phaseAgentName, POLICIES } from "./policies";
+import { validScratch } from "./phaseguard";
 import { type Profile, piecesFor, TEST_FIRST } from "./profiles";
 import { resolveModel, type Settings } from "../settings";
 import { type Finding, newRunId, type PhaseState, type Run } from "./store";
@@ -22,7 +23,7 @@ export function phaseMcp(items: string[], reg: Registry): string[] {
 // "with the sections A, B and C" in the request: the report phase must use those headings (the bench report kept the policy's own).
 // shortcut: a section whose name contains " and " is split in two; parse quoted names if real requests need that.
 export function requestSections(request?: string): string[] | undefined {
-  const m = /\bsections:?\s+([^.\n]+)/i.exec(request ?? "");
+  const m = /(?:\bwith\s+(?:the\s+)?sections:?|\bsections:)\s+([^.\n]+)/i.exec(request ?? "");
   const names = m?.[1]!.split(/,\s*|\s+and\s+/).map((x) => x.replace(/^["'`]|["'`]$/g, "").trim()).filter(Boolean) ?? [];
   return names.length >= 2 && names.length <= 12 && names.every((x) => x.split(/\s+/).length <= 5) ? names.map((x) => `## ${x}`) : undefined;
 }
@@ -78,9 +79,10 @@ export function phaseBrief(run: Run, p: PhaseState, inputs: string[]): string[] 
     // DOGFOOD #76: a phase once ran `pkill -f "node --test"`, which also kills the user's own test runs.
     `Do not stop processes or delete files you did not start or create.${p.parallel_group ? " Another phase of this run works in the project at the same time." : ""}`,
     p.read_only ? "Do not modify files." : "Keep changes within what the goal needs.",
-    ...(run.scratch ? [`Throwaway files (probe scripts, sample inputs) go in ${run.scratch} and nowhere else outside the project: use their full path, or start the command with \`cd "${run.scratch}" &&\`.`] : []),
+    ...(validScratch(run.run_id, run.scratch) ? [`Throwaway files (probe scripts, sample inputs) go in ${run.scratch} and nowhere else outside the project: use their full path, or start the command with \`cd "${run.scratch}" &&\`.`] : []),
     ...(p.mcp?.length ? [`MCP servers for this phase: ${p.mcp.join(", ")}. List their tools with mcp__loadout__loadout_find, read one with mcp__loadout__loadout_describe, and call it with mcp__loadout__loadout_call (server is the id above).`] : []),
     ...(run.profile === "strict" && (p.kind === "code" || p.kind === "fix") ? [TEST_FIRST] : []),
+    `If you need guidance this brief did not give you, call mcp__loadout__loadout_card with run_id "${run.run_id}", phase "${p.key}" and a few words (at most 3 times).`,
     `Finish: call mcp__loadout__loadout_phase_result with run_id "${run.run_id}", phase "${p.key}", status (success|failed|partial)${p.kind === "report" ? ", report_markdown, report_path if the task names a file" : p.handoff.required_sections.length ? `, handoff_path "${p.handoff.path}"` : p.kind === "research" ? "" : `, findings (an empty list if none; each finding is {severity: "low"|"medium"|"high"|"critical", file, repro}, plus anything else useful)`}, and a summary of at most 10 lines.`,
     'Do not ask the user questions; if blocked, report status "partial" with the blocker.',
   ];
@@ -130,7 +132,7 @@ export function launchSpec(run: Run, p: PhaseState, o: { claudeDir: string; inpu
   });
   const brief = [...phaseBrief(run, p, ins), ...carried, ...modes, ...skills, ...texts].join("\n");
   const agent = {
-    subagent_type: phaseAgentName(p.kind), model: p.launch_model ?? p.model, effort: p.effort, isolation: null, run_in_background: false, description: `loadout ${p.key} ${p.kind}`,
+    subagent_type: phaseAgentName(p.kind), ...((p.launch_model ?? p.model) === "session" ? {} : { model: p.launch_model ?? p.model }), effort: p.effort, isolation: null, run_in_background: false, description: `loadout ${p.key} ${p.kind}`,
     prompt: `Read ${briefPath(run, p)} and do exactly what it says: you are phase ${p.key} (${p.kind}) of loadout run ${run.run_id}.`,
   };
   return { phase: p.key, kind: p.kind, agent, brief };
@@ -166,7 +168,7 @@ export function spawnFix(run: Run, x: PhaseState, o: { round: number; escalate: 
   const dir = posix.join(".loadout", "runs", run.run_id);
   const fix: PhaseState = {
     key: fixKey, kind: "fix", goal: oneLine(`Fix the problems found by ${x.key} (${x.kind}). ${o.summary}`, 160),
-    model: o.escalate ? UP[fixModel]! : fixModel, effort: o.escalate ? EFFORT_UP[fixEffort]! : fixEffort, read_only: false,
+    model: o.escalate ? (UP[fixModel] ?? fixModel) : fixModel, effort: o.escalate ? EFFORT_UP[fixEffort]! : fixEffort, read_only: false,
     depends_on: [x.key], ...(o.failureFile ? { inputs: [o.failureFile] } : {}), runs_in: "subagent", skills: run.fix_skills ?? [], agent: phaseAgentName("fix"),
     handoff: { path: posix.join(dir, `${fixKey}.md`), required_sections: pol.handoff.sections }, status: "pending", attempts: 0, gate_failures: 0,
   };

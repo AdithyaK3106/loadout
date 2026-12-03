@@ -36,7 +36,7 @@ test("no saved selection means everything; a saved one limits catalog items but 
 test("an unselected item is unmet with the way to add it", async () => {
   const item = (await loadRegistry("registry/items")).items.get(TDD)!;
   const env: ReqEnv = { platform: "linux", project: { git_repo: true, test_runner: "bun" } as ReqEnv["project"], hasBinary: () => true, hasSecret: async () => true, trusted: [], selected: () => false };
-  expect(await unmet(item, env)).toBe('not selected: run "loadout add"');
+  expect(await unmet(item, env)).toBe("not selected: switch it on with loadout ai add");
 });
 
 async function gateway() {

@@ -4,6 +4,7 @@ import { LoadoutError } from "../errors";
 import { writeFileAtomic } from "../fsx";
 import { withLock } from "../locks";
 import { resolvePaths } from "../paths";
+import { system32 } from "../spawn";
 import { type Backend, DPAPI_TIMEOUT_MS, type SecretsDeps } from "./index";
 
 // PowerShell is only a crypto filter: constant scripts, value on stdin, no key/path/value in argv or script text (D-04).
@@ -29,7 +30,7 @@ export function dpapiBackend(deps: SecretsDeps): Backend {
   const dir = join(resolvePaths(deps.os).home, "secrets");
   const file = (key: string) => join(dir, `${key}.dpapi`);
   const ps = async (script: string, input: string, key: string) => {
-    const r = await deps.run("powershell.exe", ARGS(script), { input, os: deps.os, timeoutMs: deps.dpapiTimeoutMs ?? DPAPI_TIMEOUT_MS });
+    const r = await deps.run(system32(deps.os.env, "WindowsPowerShell\\v1.0\\powershell.exe"), ARGS(script), { input, os: deps.os, timeoutMs: deps.dpapiTimeoutMs ?? DPAPI_TIMEOUT_MS });
     if (r.code !== 0) {
       let line = r.stderr.split("\n")[0].slice(0, 200);
       if (line.startsWith("#< CLIXML")) line = ""; // PowerShell error stream is CLIXML, not readable text

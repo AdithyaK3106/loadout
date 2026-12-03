@@ -7,10 +7,10 @@ import { clean, idOf, listPlugins, type PluginInfo, type Record_, stateFile, SYN
 import { listLocalSkills, type LocalSkill, skillKey } from "../plugins/skills";
 import { registryDirFor } from "../registry/dirs";
 import { loadRegistry } from "../registry/load";
-import type { Row } from "./picker";
 import { readSeen } from "./seen";
 
-// A picker row plus what is true now: `on` is what the screen proposes, `was` what loadout manages today.
+// One thing that can be switched on or off, plus what is true now: `on` is what is proposed, `was` what loadout manages today.
+export interface Row { id: string; group: string; label: string; note?: string; warn?: string; on: boolean; children?: { id: string; label: string; on: boolean }[] }
 export type Choice = Row & { was: boolean; extras?: string[] } & (
   | { kind: "plugin"; key: string; wasSkills: string[] }
   | { kind: "skill"; key: string; skill?: LocalSkill }

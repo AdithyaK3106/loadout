@@ -1,5 +1,5 @@
 import { readFile, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { LoadoutError } from "../../platform/errors";
 import type { Finding, PhaseState } from "./store";
 
@@ -14,8 +14,10 @@ export const inside = (root: string, p: string) => {
 export async function handoffPath(project: string, given: string): Promise<string> {
   const abs = resolve(project, given);
   const root = await realpath(project).catch(() => resolve(project));
-  const real = await realpath(abs).catch(() => abs);
-  if (!inside(root, abs) || !inside(root, real)) throw new LoadoutError("LO-203", "handoff path leaves the project", { path: given.slice(0, 200) });
+  const lexical = resolve(root, relative(resolve(project), abs));
+  // A missing file: its folder's real path still shows a link that leads out.
+  const real = await realpath(abs).catch(async () => resolve(await realpath(dirname(abs)).catch(() => dirname(lexical)), basename(abs)));
+  if (!inside(resolve(project), abs) || !inside(root, real)) throw new LoadoutError("LO-203", "handoff path leaves the project", { path: given.slice(0, 200) });
   return abs;
 }
 

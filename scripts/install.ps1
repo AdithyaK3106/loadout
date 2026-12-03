@@ -18,12 +18,20 @@ switch ($arch) {
   'ARM64' { $target = 'windows-arm64' }
   default { Fail "unsupported CPU $arch" }
 }
+# Old CPUs without AVX2 need the baseline build (PF_AVX2_INSTRUCTIONS_AVAILABLE = 40); any trouble asking keeps the normal build.
+if ($target -eq 'windows-x64') {
+  try {
+    Add-Type -Namespace Loadout -Name Cpu -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint f);'
+    if (-not [Loadout.Cpu]::IsProcessorFeaturePresent(40)) { $target = 'windows-x64-baseline' }
+  } catch { }
+}
 $name = "loadout-$target.exe"
 $url = if ($version -eq 'latest') { "$base/latest/download" } else { "$base/download/$version" }
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("loadout-install-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
+  $ProgressPreference = 'SilentlyContinue' # Windows PowerShell 5.1 downloads crawl while it draws the progress bar
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   Write-Host "downloading $name ($version)"
   $binFile = Join-Path $tmp $name
@@ -53,13 +61,21 @@ try {
   Remove-Item -Force -ErrorAction SilentlyContinue "$dest.old"
   Write-Host "installed $dest"
 
-  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-  if (($userPath -split ';') -notcontains $dir) {
-    if (-not $NoModifyPath) {
-      [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $dir), 'User')
-      Write-Host "added $dir to your user PATH; open a new terminal"
-    } else { Write-Host "add $dir to your PATH to run 'loadout'" }
-  }
+  # Read and write the registry value itself: GetEnvironmentVariable expands %VARS% and SetEnvironmentVariable then stores the expanded text as plain REG_SZ.
+  $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+  try {
+    $userPath = [string]$envKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    if (($userPath -split ';') -notcontains $dir) {
+      if (-not $NoModifyPath) {
+        $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+        try { $kind = $envKey.GetValueKind('Path') } catch { }
+        $envKey.SetValue('Path', ($userPath.TrimEnd(';') + ';' + $dir).TrimStart(';'), $kind)
+        # Tells running programs (Explorer) that the environment changed.
+        [Environment]::SetEnvironmentVariable('LOADOUT_PATH_NOTIFY', $null, 'User')
+        Write-Host "added $dir to your user PATH; open a new terminal"
+      } else { Write-Host "add $dir to your PATH to run 'loadout'" }
+    }
+  } finally { $envKey.Close() }
 
   if (-not $NoSetup) {
     & $dest install

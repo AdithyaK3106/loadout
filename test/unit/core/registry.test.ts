@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, writeFile, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { indexTokens, loadRegistry } from "../../../src/core/registry/load";
 import { IntentPlanSchema } from "../../../src/core/types";
+import { tmpDir } from "../../helpers/tmp";
 
 const SEED = path.resolve(import.meta.dir, "../../../registry/items");
 const ITEM = (id: string) => `id: ${id}\ntype: skill\nname: X\nsummary: s\ntrust: vetted\ntier: dormant\nactivation: { skill: { path: x } }\n`;
@@ -28,9 +28,9 @@ describe("registry", () => {
   });
 
   test("DOGFOOD #48: community items are brief in the scout index: no tags (the id says them), summary cut at a word", async () => {
-    const d = await mkdtemp(path.join(tmpdir(), "reg-"));
+    const d = tmpDir("reg-");
     await writeFile(path.join(d, "a.yaml"), ITEM("a/b"));
-    const u = await mkdtemp(path.join(tmpdir(), "reg-u-"));
+    const u = tmpDir("reg-u-");
     await writeFile(path.join(u, "c.yaml"), `id: plugin/sales-x/call-prep\ntype: skill\nname: call-prep\nsummary: Prepare for a sales call with account context and a suggested agenda for the meeting\ntags: [sales, call, prep]\ntrust: community\ntier: dormant\nactivation: { skill: { path: x } }\n`);
     const r = await loadRegistry(d, u);
     const e = r.index.find((x) => x[0] === "plugin/sales-x/call-prep")!;
@@ -39,9 +39,9 @@ describe("registry", () => {
   });
 
   test("DOGFOOD #54: community items add only their aliases to the smart-skip terms, not their generic tags", async () => {
-    const d = await mkdtemp(path.join(tmpdir(), "reg-"));
+    const d = tmpDir("reg-");
     await writeFile(path.join(d, "a.yaml"), ITEM("a/b"));
-    const u = await mkdtemp(path.join(tmpdir(), "reg-u-"));
+    const u = tmpDir("reg-u-");
     await writeFile(path.join(u, "c.yaml"), `id: plugin/sales-x/call-prep\ntype: skill\nname: call-prep\nsummary: s\naliases: [call-prep]\ntags: [sales, call, prep]\ntrust: community\ntier: dormant\nactivation: { skill: { path: x } }\n`);
     const r = await loadRegistry(d, u);
     expect(r.terms.has("call-prep")).toBe(true);
@@ -49,7 +49,7 @@ describe("registry", () => {
   });
 
   test("invalid item is skipped with one warning", async () => {
-    const d = await mkdtemp(path.join(tmpdir(), "reg-"));
+    const d = tmpDir("reg-");
     await writeFile(path.join(d, "good.yaml"), ITEM("a/b"));
     await writeFile(path.join(d, "bad.yaml"), "id: nope\n");
     const r = await loadRegistry(d);
@@ -58,7 +58,7 @@ describe("registry", () => {
   });
 
   test("duplicate id warns, first wins", async () => {
-    const d = await mkdtemp(path.join(tmpdir(), "reg-"));
+    const d = tmpDir("reg-");
     await writeFile(path.join(d, "1.yaml"), ITEM("a/b"));
     await writeFile(path.join(d, "2.yaml"), ITEM("a/b").replace("name: X", "name: Y"));
     const r = await loadRegistry(d);

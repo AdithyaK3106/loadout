@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fetchBytes, syncItem, verifyLibrary } from "../../../src/core/library/fetch";
+import { fetchBytes, memoGet, syncItem, verifyLibrary } from "../../../src/core/library/fetch";
 import { hashSource } from "../../../src/core/registry/lock";
 import { RegistryItemSchema, type Registry, type RegistryItem } from "../../../src/core/types";
 import { makeTarGz } from "./helpers";
@@ -70,6 +70,22 @@ describe("syncItem", () => {
   test("path not in the archive", async () => {
     await expect(syncItem(home(), item({ source: src("skills/nope", "0".repeat(64)) }), { get })).rejects.toMatchObject({ code: "LO-507" });
   });
+  test("C: a moved pin replaces the user's unmodified copy; an edited copy is kept", async () => {
+    const h = home();
+    const oldPin = await pinOf({ "SKILL.md": "# tdd", "ref/notes.md": "notes" });
+    expect(await syncItem(h, item({ source: src("skills/tdd", oldPin) }), { get })).toBe("fetched");
+    // a shipped update moves the pin to other (still valid) content
+    const gz2 = makeTarGz([{ name: "repo-aaaa/" }, { name: "repo-aaaa/skills/tdd/SKILL.md", body: "# tdd v2" }, { name: "repo-aaaa/skills/tdd/ref/notes.md", body: "notes2" }]);
+    const newPin = await pinOf({ "SKILL.md": "# tdd v2", "ref/notes.md": "notes2" });
+    const it2 = item({ source: src("skills/tdd", newPin) });
+    expect(await syncItem(h, it2, { get: async () => gz2 })).toBe("fetched");
+    expect(fs.readFileSync(path.join(h, "library", "o__tdd", "SKILL.md"), "utf8")).toBe("# tdd v2");
+    expect(fs.readFileSync(path.join(h, "library", "o__tdd", "ref", "notes.md"), "utf8")).toBe("notes2");
+    // the user edits the copy, then the pin moves again: hands off
+    fs.writeFileSync(path.join(h, "library", "o__tdd", "SKILL.md"), "mine");
+    expect(await syncItem(h, item({ source: src("skills/tdd", oldPin) }), { get })).toBe("exists-different");
+    expect(fs.readFileSync(path.join(h, "library", "o__tdd", "SKILL.md"), "utf8")).toBe("mine");
+  });
   test("existing different content is never overwritten (F3)", async () => {
     const h = home();
     fs.mkdirSync(path.join(h, "library", "o__tdd"), { recursive: true });
@@ -129,8 +145,9 @@ describe("verifyLibrary", () => {
   });
 });
 
-// One real download of the pinned seed item. Skipped when GitHub is unreachable.
-const online = await fetch("https://codeload.github.com", { method: "HEAD", signal: AbortSignal.timeout(3000) }).then(() => true, () => false);
+// One real download of the pinned seed item. Needs the network: opt in with LOADOUT_ONLINE=1.
+const online = process.env.LOADOUT_ONLINE === "1";
+if (!online) console.log("skipping real pinned download: set LOADOUT_ONLINE=1 to run it");
 describe.skipIf(!online)("real pinned download", () => {
   test("obra/superpowers test-driven-development matches its pin", async () => {
     const { loadRegistry } = await import("../../../src/core/registry/load");
@@ -155,6 +172,21 @@ describe("review fixes", () => {
     } finally {
       srv.stop(true);
       evil.stop(true);
+    }
+  });
+  test("C12: an https origin may not redirect to http loopback", async () => {
+    const srv = Bun.serve({ port: 0, fetch: () => new Response("hello") });
+    try {
+      // The original URL is not loopback, so the hop is refused before any request (the first fetch fails on its own, hence the stub).
+      const real = globalThis.fetch;
+      globalThis.fetch = (async () => new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${srv.port}/` } })) as unknown as typeof fetch;
+      try {
+        await expect(fetchBytes("https://example.com/a")).rejects.toThrow(/non-https/);
+      } finally {
+        globalThis.fetch = real;
+      }
+    } finally {
+      srv.stop(true);
     }
   });
   test("a loopback redirect is followed", async () => {
@@ -193,6 +225,47 @@ describe("review fixes", () => {
     const pin = await pinOf({ "SKILL.md": "# tdd", "x/y.md": "z" });
     await syncItem(h, item({ source: src("skills/tdd", pin) }), { get: async () => tar });
     expect(fs.readFileSync(path.join(h, "library", "licenses", "o__tdd"), "utf8")).toBe("MIT text");
+  });
+  test("C2: a link outside the selected path does not abort the sync", async () => {
+    const h = home();
+    const tar = makeTarGz([{ name: "r/docs/link", type: "2", link: "/etc/passwd" }, { name: "r/skills/tdd/SKILL.md", body: "# tdd" }, { name: "r/skills/tdd/n.md", body: "n" }]);
+    const pin = await pinOf({ "SKILL.md": "# tdd", "n.md": "n" });
+    expect(await syncItem(h, item({ source: src("skills/tdd", pin) }), { get: async () => tar })).toBe("fetched");
+    const bad = makeTarGz([{ name: "r/skills/tdd/SKILL.md", body: "# tdd" }, { name: "r/skills/tdd/link", type: "2", link: "/etc/passwd" }]);
+    await expect(syncItem(home(), item({ source: src("skills/tdd", pin) }), { get: async () => bad })).rejects.toMatchObject({ code: "LO-507" });
+  });
+  test("C7: a .loadout-link.json inside selected content is refused", async () => {
+    const tar = makeTarGz([{ name: "r/skills/tdd/SKILL.md", body: "# tdd" }, { name: "r/skills/tdd/.loadout-link.json", body: "{}" }]);
+    await expect(syncItem(home(), item({ source: src("skills/tdd", "0".repeat(64)) }), { get: async () => tar })).rejects.toMatchObject({ code: "LO-507" });
+  });
+  test("C11: an oversized license is dropped, the item still installs", async () => {
+    const h = home();
+    const tar = makeTarGz([{ name: "r/LICENSE", body: "x".repeat(300 * 1024) }, { name: "r/skills/tdd/SKILL.md", body: "# tdd" }, { name: "r/skills/tdd/n.md", body: "n" }]);
+    const pin = await pinOf({ "SKILL.md": "# tdd", "n.md": "n" });
+    await syncItem(h, item({ source: src("skills/tdd", pin) }), { get: async () => tar });
+    expect(fs.existsSync(path.join(h, "library", "licenses", "o__tdd"))).toBe(false);
+  });
+  test("C10: a failed rename leaves no provenance record", async () => {
+    const h = home();
+    fs.mkdirSync(path.join(h, "library"), { recursive: true });
+    const pin = await pinOf({ "SKILL.md": "# tdd" });
+    const it = item({ source: src("skills/tdd", pin) });
+    fs.writeFileSync(path.join(h, "library", "o__tdd"), "x"); // a file where the folder must go
+    await syncItem(h, it, { get }).catch(() => {});
+    expect(fs.existsSync(path.join(h, "library", "library.json"))).toBe(false);
+  });
+  test("C3: memoGet downloads one archive once and retries failures", async () => {
+    let n = 0;
+    const g = memoGet(async () => (++n, TAR));
+    await g("u1");
+    await g("u1");
+    expect(n).toBe(1);
+    let fail = true;
+    const g2 = memoGet(async () => (n++, fail ? Promise.reject(new Error("x")) : TAR));
+    await g2("u").catch(() => {});
+    fail = false;
+    await g2("u");
+    expect(n).toBe(3);
   });
   test("schema rejects unsafe repo and path", () => {
     for (const bad of [{ repo: "../.." }, { path: "skills/foo/" }, { path: "." }, { path: "a//b" }]) expect(() => item({ source: { ...src("skills/tdd", "0".repeat(64)), ...bad } })).toThrow();

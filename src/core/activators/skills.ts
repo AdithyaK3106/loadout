@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { readJsonWithBak, writeJsonAtomic } from "../../platform/fsx";
 import { LINK_NAME, linkSkill, removeAgent, unlinkSkill } from "../../platform/links";
 import { withLock } from "../../platform/locks";
+import { assertId, libKey } from "../types";
 import { type Os, realOs } from "../../platform/paths";
 
 export interface ActCtx { home: string; claude: string; sessionId: string; pid: number }
@@ -17,7 +18,7 @@ export function linkName(id: string): string {
   return `${n.slice(0, 3 + 39)}-${createHash("sha256").update(id).digest("hex").slice(0, 8)}`;
 }
 
-export const libraryDir = (home: string, id: string) => join(home, "library", id.replaceAll("/", "__"));
+export const libraryDir = (home: string, id: string) => join(home, "library", libKey(id));
 
 export const agentsDir = (ctx: ActCtx) => join(ctx.claude, "agents");
 const skillsDir = (ctx: ActCtx) => join(ctx.claude, "skills");
@@ -74,6 +75,7 @@ export async function activateSkills(ids: string[], ctx: ActCtx, cards: Record<s
       for (const id of ids) {
         const name = linkName(id);
         try {
+          assertId(id);
           if (!LINK_NAME.test(name)) throw new Error(`invalid link name ${name}`);
           const e = l.links[name];
           if (e && e.id !== id) throw new Error(`name clash with ${e.id}`);

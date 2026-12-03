@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { configCmd, secretsCmd } from "../../../src/cli/config";
+import { secretsCmd } from "../../../src/cli/secrets";
 import { defaults, loadSettings, parseSettings, setSetting } from "../../../src/core/settings";
 import { buildRun } from "../../../src/core/runs/runner";
 import { loadRegistry } from "../../../src/core/registry/load";
@@ -51,15 +51,6 @@ test("config set writes only valid values and rejects bad keys, prototype keys i
   expect(fs.readFileSync(path.join(home, "config.yaml"), "utf8")).toBe(before);
 });
 
-test("config CLI", async () => {
-  expect(await configCmd(["set", "models.report.model", "sonnet"])).toBe(0);
-  expect(await configCmd(["get", "models.report.model"])).toBe(0);
-  expect(printed()).toContain("sonnet");
-  expect(await configCmd(["set", "models.report.model", "gpt"])).toBe(2);
-  expect(await configCmd(["validate"])).toBe(0);
-  expect(await configCmd(["get"])).toBe(2);
-});
-
 test("models in config.yaml and +model: reach the run, +model wins", async () => {
   const reg = await loadRegistry("registry/items");
   const plan = { tier: "medium" as const, phases: [{ key: "p1", kind: "code" as const, goal: "g", size: "S" as const, items: [], depends_on: [] }, { key: "p2", kind: "tests" as const, goal: "g", size: "S" as const, items: [], depends_on: ["p1"] }], risk: [], reasons: {}, confidence: 0.9 };
@@ -89,12 +80,9 @@ test("secrets: values come from stdin, are never printed without --reveal, names
   } finally {}
 });
 
-test("config unset and get of unknown keys", async () => {
-  await configCmd(["set", "models.code.model", "opus"]);
-  expect(await configCmd(["unset", "models.code.model"])).toBe(0);
-  expect(await configCmd(["unset", "models.code.model"])).toBe(2);
-  expect(await configCmd(["get", "models.cod.model"])).toBe(1);
-  // a hand-broken file can still be repaired key by key with unset, and set explains instead of crashing
-  fs.writeFileSync(path.join(home, "config.yaml"), "models: [unclosed\n");
-  expect((await setSetting(home, "fix_loop.max_rounds", "2")).ok).toBe(false);
+test("A11: concurrent setSetting calls keep every key", async () => {
+  const r = await Promise.all([setSetting(home, "routing.default", "auto"), setSetting(home, "updates.notice", "false"), setSetting(home, "gates.semantic", "false")]);
+  expect(r.every((x) => x.ok)).toBe(true);
+  const s = (await loadSettings(home)).settings;
+  expect([s.routing.default, s.updates.notice, s.gates.semantic]).toEqual(["auto", false, false]);
 });

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChildProcess } from "node:child_process";
 import { buildSpawn, escapeArgument, escapeCommand, killTree, reducedEnv, runToEnd, startProcess, type KillDeps } from "../../../src/platform/spawn";
 import { realOs, type Os } from "../../../src/platform/paths";
+import { tmpDir } from "../../helpers/tmp";
 
 const printArgs = join(import.meta.dir, "fixtures", "print-args.ts");
 const spawnTree = join(import.meta.dir, "fixtures", "spawn-tree.ts");
@@ -104,6 +104,10 @@ describe("buildSpawn win32", () => {
   test("PATHEXT order within a folder", () => {
     const s = buildSpawn("tool", [], os("win32", { Path: "C:\\a" }), {}, only("C:\\a\\tool.EXE", "C:\\a\\tool.CMD"));
     expect(s.file).toBe("C:\\a\\tool.EXE");
+  });
+  test("quoted PATH entries are unquoted", () => {
+    const s = buildSpawn("tool", [], os("win32", { Path: '"C:\\Program Files\\a"' }), {}, only("C:\\Program Files\\a\\tool.EXE"));
+    expect(s.file).toBe("C:\\Program Files\\a\\tool.EXE");
   });
   test("PATH order wins across folders", () => {
     const s = buildSpawn("tool", [], os("win32", { Path: "C:\\a;C:\\b" }), {}, only("C:\\a\\tool.CMD", "C:\\b\\tool.EXE"));
@@ -291,7 +295,7 @@ describe("startProcess real", () => {
   }, 10000);
 
   test.if(process.platform === "win32")("win32 shim round-trips tricky args", async () => {
-    const dir = join(mkdtempSync(join(tmpdir(), "lo-")), "my dir", "node_modules", ".bin");
+    const dir = join(tmpDir("lo-"), "my dir", "node_modules", ".bin");
     mkdirSync(dir, { recursive: true });
     const shim = join(dir, "print-args.cmd");
     writeFileSync(shim, `@"${process.execPath}" "${printArgs}" %*\r\n`);
@@ -301,7 +305,7 @@ describe("startProcess real", () => {
   }, 10000);
 
   test.if(process.platform === "win32")("win32 batch outside node_modules round-trips quote+metachar args", async () => {
-    const dir = join(mkdtempSync(join(tmpdir(), "lo-")), "my dir");
+    const dir = join(tmpDir("lo-"), "my dir");
     mkdirSync(dir, { recursive: true });
     const shim = join(dir, "print-args.cmd");
     writeFileSync(shim, `@"${process.execPath}" "${printArgs}" %*\r\n`);

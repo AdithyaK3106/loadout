@@ -32,3 +32,15 @@ test("support bundle: allowlisted files only, secrets and the user's folder name
   expect(JSON.parse(files.get("info.json")!)).toMatchObject({ loadout: "9.9.9", platform: process.platform });
   if (process.platform !== "win32") expect(fs.statSync(out).mode & 0o777).toBe(0o600);
 });
+
+test("A13: token counts stay, credentials go, an empty userHome does not mangle text", async () => {
+  const home = path.join(d, "v", "loadout");
+  fs.mkdirSync(path.join(home, "state"), { recursive: true });
+  fs.writeFileSync(path.join(home, "state", "install-manifest.json"), JSON.stringify({ input_tokens: 12, hook_token: "zzz-secret-val", access_token: "zzz-secret-val" }));
+  const out = path.join(d, "c.tar.gz");
+  await supportBundle({ home, userHome: "", out, now: Date.now(), version: "1", doctor: async () => [] });
+  const m = Buffer.from(readTarGz(fs.readFileSync(out)).find((e) => e.path === "state/install-manifest.json")!.data).toString();
+  expect(m).toContain('"input_tokens": 12');
+  expect(m).not.toContain("zzz-secret-val");
+  expect(m).not.toContain("~");
+});

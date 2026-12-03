@@ -3,6 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { type Os, realOs, resolvePaths } from "../platform/paths";
 import { lexiconFileFor, registryDirFor } from "../core/registry/dirs";
+import { hookLine } from "../core/start-check";
 import { Gateway } from "./handlers";
 
 const INTERNAL = "INTERNAL — called by Claude Code hooks. Never call this tool.";
@@ -11,20 +12,24 @@ const text = (r: unknown) => ({
   ...(r && typeof r === "object" && "error" in r ? { isError: true } : {}),
 });
 
-export async function startGateway(os: Os = realOs()): Promise<void> {
+export async function startGateway(os: Os = realOs(), version?: string): Promise<void> {
   const { home } = resolvePaths(os);
+  // Once a day, in the background and never failing the server: the session-start hook only reads the answer.
+  if (version) void Promise.all([import("../core/update-notice"), import("../cli/update")]).then(([n, u]) => n.refreshUpdate(os, { check: () => u.latestVersion(version) })).catch(() => {});
   // The env overrides let tests (and dev runs) point the registry elsewhere.
   const registryDir = registryDirFor(os, home);
   const lexiconFile = lexiconFileFor(os, home);
   // Fail open: a dead server would leave Claude Code's mcp_tool hooks pointing nowhere.
   let degraded = "";
-  const gw = await Gateway.create({ os, registryDir, lexiconFile }).catch((e) => {
+  const gw = await Gateway.create({ os, registryDir, lexiconFile, version }).catch((e) => {
     degraded = e instanceof Error ? e.message : String(e);
     process.stderr.write(`loadout: gateway degraded: ${degraded}\n`);
     return undefined;
   });
   const down = () => ({ error: { code: "LO-900", message: `gateway degraded: ${degraded}` } });
-  const server = new McpServer({ name: "loadout", version: "0.2.1" });
+  // Backstop (SIMPLIFY §11): with the hooks gone nothing else of loadout runs, so the check is repeated here, before connect.
+  const broken = await hookLine(os);
+  const server = new McpServer({ name: "loadout", version: version ?? "dev" }, broken ? { instructions: broken } : {});
 
   const hooks = {
     _hook_prompt: (i: Record<string, unknown>) => (gw ? gw.hookPrompt(i) : {}),
@@ -39,6 +44,17 @@ export async function startGateway(os: Os = realOs()): Promise<void> {
     server.registerTool(name, { description: `${INTERNAL} Hook target ${name}.`, inputSchema: z.looseObject({}) }, async (i) => text(await fn(i)));
   }
   server.registerTool(
+    "loadout_route",
+    // alwaysLoad: the model must be able to call it without a ToolSearch first (SIMPLIFY §2).
+    { description: "Main agent: call once, first, for a prompt that asks you to change or act on code. Switches on the add-ons for it. Takes no argument.", inputSchema: {}, _meta: { "anthropic/alwaysLoad": true } },
+    async () => ({ content: [{ type: "text" as const, text: gw ? await gw.route() : "[loadout] unavailable; go on with the task." }] }),
+  );
+  server.registerTool(
+    "loadout_card",
+    { description: "Phase agents only: get one more short skill card for something your brief did not cover (at most 3 per phase).", inputSchema: { run_id: z.string(), phase: z.string(), need: z.string() } },
+    async (i) => text(gw ? await gw.card(i) : down()),
+  );
+  server.registerTool(
     "loadout_scout_context",
     { description: "loadout-scout only: get the request, project facts and add-on index for a request_id.", inputSchema: { request_id: z.string() } },
     async (i) => text(gw ? await gw.scoutContext(i) : down()),
@@ -51,7 +67,10 @@ export async function startGateway(os: Os = realOs()): Promise<void> {
   server.registerTool(
     "loadout_status",
     { description: "Show the loadout plan and the add-ons active in this session.", inputSchema: { verbose: z.boolean().optional() } },
-    async (i) => text(gw ? await gw.status(i.verbose === true) : { degraded: true, reason: degraded }),
+    async (i) => {
+      const now = await hookLine(os);
+      return text({ ...(gw ? await gw.status(i.verbose === true) : { degraded: true, reason: degraded }), ...(now ? { needs_repair: now } : {}) });
+    },
   );
 
   server.registerTool(

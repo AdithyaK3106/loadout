@@ -49,7 +49,11 @@ export function sessionFile(home: string, sid: string): string {
 }
 
 export async function loadSession(home: string, sid: string, projectDir: string, pid: number): Promise<SessionState> {
-  const r = await readJsonWithBak<SessionState>(sessionFile(home, sid));
+  // Both the file and its .bak corrupt: start blank rather than fail the hook for the whole session.
+  const r = await readJsonWithBak<SessionState>(sessionFile(home, sid)).catch((e) => {
+    if (e instanceof LoadoutError && e.code === "LO-502") return undefined;
+    throw e; // a transient EBUSY/EPERM/EACCES must not become a blank session that overwrites the real one
+  });
   if (r && valid(r.value)) return r.value;
   return {
     schema_version: 1, session_id: sid, gateway_pid: pid, project_dir: projectDir,

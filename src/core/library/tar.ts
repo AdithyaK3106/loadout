@@ -3,6 +3,8 @@ import { gunzipSync, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 export interface TarEntry { path: string; data: Uint8Array; mode: number }
 export interface TarOpts { maxEntries?: number; maxBytes?: number; select?: (path: string) => boolean }
 
+// treeHash ignores this file (platform/links.ts), so content must never carry one.
+const LINK_MARKER = ".loadout-link.json";
 const MAX_UNPACKED = 200 * 1024 * 1024; // whole archive, decompression-bomb guard
 const text = (b: Uint8Array) => new TextDecoder().decode(b).replace(/\0.*$/s, "");
 const octal = (b: Uint8Array) => parseInt(text(b).trim() || "0", 8);
@@ -63,11 +65,14 @@ export function readTar(tar: Uint8Array, o: TarOpts = {}): TarEntry[] {
     const prefix = text(h.subarray(345, 500));
     const raw = nextPath ?? (prefix ? `${prefix}/${text(h.subarray(0, 100))}` : text(h.subarray(0, 100)));
     nextPath = undefined;
+    const rel = raw.split("/").slice(1).join("/").replace(/\/$/, "");
+    // Unselected entries are skipped before any safety check: one link elsewhere in a repo must not abort the sync.
+    if (!rel || (o.select && !o.select(rel))) continue;
     if (type === "1" || type === "2") throw new Error(`archive contains a link: ${raw}`);
     if (type !== "0" && type !== "5") throw new Error(`unsupported archive entry type ${type}: ${raw}`);
     if (raw.startsWith("/") || raw.includes("\\") || raw.includes("\0") || /^[a-zA-Z]:/.test(raw) || raw.split("/").includes("..")) throw new Error(`unsafe archive path: ${raw}`);
-    const rel = raw.split("/").slice(1).join("/").replace(/\/$/, "");
-    if (type === "5" || !rel || (o.select && !o.select(rel))) continue;
+    if (type === "5") continue;
+    if (rel.split("/").includes(LINK_MARKER)) throw new Error(`archive contains a reserved file name: ${raw}`);
     if (out.length + 1 > maxEntries) throw new Error(`archive has more than ${maxEntries} entries`);
     bytes += size;
     if (bytes > maxBytes) throw new Error(`archive content is too large (over ${maxBytes} bytes)`);

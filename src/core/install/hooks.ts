@@ -2,7 +2,7 @@ type Rec = Record<string, unknown>;
 type Entry = { matcher?: string; hooks: { statusMessage?: string; [k: string]: unknown }[] };
 
 // ARCH §8.2 entries for the events the gateway serves so far; every input carries the hook token.
-// Entries are found again by a statusMessage that starts with "loadout".
+// Entries are found again by a statusMessage from OUR_MESSAGES.
 // `cmd` is the shell command line that runs this binary ("/path/loadout" or "bun run /path/main.ts"); without it the command hooks are left out.
 export function loadoutHooks(token: string, cmd?: string): { [event: string]: Entry[] } {
   const entry = (tool: string, timeout: number, statusMessage: string, input: Rec, matcher?: string): Entry => ({
@@ -26,7 +26,8 @@ export function loadoutHooks(token: string, cmd?: string): { [event: string]: En
   };
 }
 
-const isOurHook = (h: { statusMessage?: unknown }) => typeof h?.statusMessage === "string" && h.statusMessage.startsWith("loadout");
+const OUR_MESSAGES = new Set(["loadout", "loadout: session", "loadout: release", "loadout: routing", "loadout: guard", "loadout: log", "loadout: run check", "loadout: phase", "loadout: gate"]);
+const isOurHook = (h: { statusMessage?: unknown }) => typeof h?.statusMessage === "string" && OUR_MESSAGES.has(h.statusMessage);
 const isOurs = (e: Entry) => Array.isArray(e?.hooks) && e.hooks.some(isOurHook);
 
 // Refuses settings shapes we would have to guess about, before anything is changed.
@@ -75,7 +76,7 @@ export const hookEvents = (settings: Rec): string[] => Object.entries((settings.
 
 // Permissions are only added with consent, and never for loadout_call (ARCH §8.2 / FR-I6).
 export const ALLOW_TOOLS = [
-  "scout_context", "plan_submit", "status", "request", "activate", "deactivate", "checkpoint", "run_decide", "next", "phase_result", "pause", "resume", "why", "find", "describe",
+  "scout_context", "plan_submit", "route", "status", "request", "activate", "deactivate", "checkpoint", "run_decide", "next", "phase_result", "pause", "resume", "why", "find", "describe", "card",
 ].map((t) => `mcp__loadout__loadout_${t}`);
 
 // A command line for a hook: the program and its arguments, each quoted for the platform shell.

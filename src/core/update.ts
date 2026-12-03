@@ -14,7 +14,7 @@ export interface UpdateOpts { base: string; bin: string; home: string; current: 
 export interface UpdateResult { status: "current" | "available" | "updated" | "rolled-back"; version: string }
 interface Manifest { version: string; files: { target: string; file: string; bytes: number; sha256: string }[] }
 
-const parts = (v: string) => /^v?(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(v);
+const parts = (v: string) => /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(v);
 export function newer(a: string, b: string): boolean {
   const x = parts(a), y = parts(b);
   if (!x || !y) return false;

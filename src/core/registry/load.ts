@@ -42,8 +42,7 @@ export async function loadRegistry(dir: string, userDir?: string): Promise<Regis
   const items = new Map<string, RegistryItem>();
   const warnings: string[] = [];
   const userWarnings: string[] = [];
-  const shipped = await readdir(dir); // a missing shipped registry is still an error
-  void shipped;
+  await readdir(dir); // a missing shipped registry is still an error
   await readItems(dir, items, warnings);
   if (userDir) await readItems(userDir, items, userWarnings, "user-items/");
   const all = [...items.values()];

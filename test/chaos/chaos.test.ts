@@ -22,19 +22,24 @@ afterEach(() => {
   }
 });
 
+// chmod cannot block root, and win32 has no POSIX modes: say so when the read-only test is skipped.
+const R = (p: string) => path.resolve(import.meta.dir, "../..", p); // not cwd-relative
+const NO_CHMOD = process.platform === "win32" || process.getuid?.() === 0;
+if (NO_CHMOD) console.log("skipping read-only chaos test: running as root or on win32");
+
 async function world(now?: () => number) {
   const d = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "chaos-")));
   dirs.push(d);
   const home = path.join(d, "home");
   const claude = path.join(d, "claude");
-  fs.cpSync("test/fixtures/library", path.join(home, "library"), { recursive: true });
+  fs.cpSync(R("test/fixtures/library"), path.join(home, "library"), { recursive: true });
   fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ hook_token: TOKEN }));
   fs.writeFileSync(path.join(home, "config.yaml"), "routing:\n  default: auto\n"); // these tests exercise routing (DOGFOOD #57)
   // What `loadout install` writes: runs need the lo-phase-<kind> agent files.
   fs.mkdirSync(path.join(claude, "agents"), { recursive: true });
   for (const [k, v] of Object.entries(EMBEDDED)) if (k.startsWith("assets/agents/lo-phase-")) fs.writeFileSync(path.join(claude, "agents", path.basename(k)), v);
   const o = { ...realOs(), env: { ...process.env, LOADOUT_HOME: home, CLAUDE_CONFIG_DIR: claude }, cwd: d };
-  const make = () => Gateway.create({ os: o, registryDir: "registry/items", lexiconFile: "registry/lexicon.yaml", now, semantic: async () => ({ ok: true, reason: "" }), hasBinary: () => true, hasSecret: async () => false });
+  const make = () => Gateway.create({ os: o, registryDir: R("registry/items"), lexiconFile: R("registry/lexicon.yaml"), now, semantic: async () => ({ ok: true, reason: "" }), hasBinary: () => true, hasSecret: async () => false });
   return { d, home, claude, make, gw: await make() };
 }
 type W = Awaited<ReturnType<typeof world>>;
@@ -102,7 +107,7 @@ describe("a broken scout never blocks the work", () => {
 });
 
 describe("the disk and the filesystem misbehave", () => {
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)("state folder is read-only: every hook still answers", async () => {
+  test.skipIf(NO_CHMOD)("state folder is read-only: every hook still answers", async () => {
     const w = await world();
     await prompt(w.gw, w, SID);
     fs.chmodSync(path.join(w.home, "state"), 0o555);
@@ -208,14 +213,14 @@ describe("a missing secret or tool", () => {
     dirs.push(d);
     const home = path.join(d, "home");
     const reg = path.join(d, "reg");
-    fs.cpSync("registry/items", reg, { recursive: true });
+    fs.cpSync(R("registry/items"), reg, { recursive: true });
     fs.writeFileSync(path.join(reg, "needs.yaml"), "id: acme/needs\ntype: skill\nname: n\nsummary: s\naliases: [needs]\ntags: []\nstacks: [any]\nphases: [task]\ntriggers: []\ntrust: vetted\ntier: dormant\nactivation: {}\nrequires: { secrets: [ACME_API_KEY] }\n");
-    fs.cpSync("test/fixtures/library", path.join(home, "library"), { recursive: true });
+    fs.cpSync(R("test/fixtures/library"), path.join(home, "library"), { recursive: true });
     fs.mkdirSync(path.join(home, "library", "acme__needs"), { recursive: true });
     fs.writeFileSync(path.join(home, "library", "acme__needs", "SKILL.md"), "---\nname: n\ndescription: d\n---\nx\n");
     fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ hook_token: TOKEN }));
     fs.writeFileSync(path.join(home, "config.yaml"), "routing:\n  default: auto\n"); // these tests exercise routing (DOGFOOD #57)
-    const gw = await Gateway.create({ os: { ...realOs(), env: { ...process.env, LOADOUT_HOME: home, CLAUDE_CONFIG_DIR: path.join(d, "claude") }, cwd: d }, registryDir: reg, lexiconFile: "registry/lexicon.yaml", semantic: async () => ({ ok: true, reason: "" }), hasSecret: async () => false });
+    const gw = await Gateway.create({ os: { ...realOs(), env: { ...process.env, LOADOUT_HOME: home, CLAUDE_CONFIG_DIR: path.join(d, "claude") }, cwd: d }, registryDir: reg, lexiconFile: R("registry/lexicon.yaml"), semantic: async () => ({ ok: true, reason: "" }), hasSecret: async () => false });
     const rq = rqOf(await gw.hookPrompt({ hook_token: TOKEN, session_id: SID, prompt: TASK, cwd: d }));
     const r: any = await gw.planSubmit({ request_id: rq, plan: plan(["acme/needs", TDD]) });
     expect(r.applied.skills.map((k: any) => k.id)).toEqual([TDD]);

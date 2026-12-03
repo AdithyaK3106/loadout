@@ -11,7 +11,7 @@ export interface Usage { model: string; total: number; input: number; output: nu
 export interface Finding { id?: string; severity: string; file: string; line?: number; title?: string; repro: string; from?: string } // from: the bug hunt whose findings hit the fix cap
 export interface PhaseState {
   key: string; kind: PhaseKind; goal: string; model: string; effort: string; read_only: boolean; depends_on: string[];
-  usage?: Usage; agent_ids?: string[]; launch_tu?: string; parallel_group?: string; recheck?: boolean; semantic_blocks?: number; red?: boolean; wrote_test?: boolean; test_first_blocks?: number; area_blocks?: number; inputs?: string[]; model_note?: string; launch_model?: string; runs_in: "main" | "subagent"; skills: string[]; mcp?: string[]; agent: string; handoff: { path: string; required_sections: string[] };
+  usage?: Usage; cards?: string[]; agent_ids?: string[]; launch_tu?: string; parallel_group?: string; recheck?: boolean; semantic_blocks?: number; red?: boolean; wrote_test?: boolean; test_first_blocks?: number; area_blocks?: number; inputs?: string[]; model_note?: string; launch_model?: string; runs_in: "main" | "subagent"; skills: string[]; mcp?: string[]; agent: string; handoff: { path: string; required_sections: string[] };
   status: PhaseStatus; attempts: number; gate_failures: number; launched_at?: string; missing?: string[];
   result?: { status: string; summary: string; findings?: Finding[] };
 }

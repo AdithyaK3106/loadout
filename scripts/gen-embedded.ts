@@ -1,7 +1,9 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { regenerateSetup } from "./gen-setup";
 
 const ROOT = join(import.meta.dir, "..");
+const SETUP = "assets/skills/loadout-setup/SKILL.md";
 export const OUT = join(ROOT, "src", "core", "install", "embedded.generated.ts");
 
 // Line endings are normalised so a Windows checkout with CRLF produces the same file.
@@ -15,6 +17,7 @@ export async function collect(root: string = ROOT): Promise<Record<string, strin
   files["registry/lexicon.yaml"] = await text(join(root, "registry", "lexicon.yaml"));
   for (const f of (await readdir(join(root, "registry", "cards")).catch(() => [] as string[])).filter((f) => f.endsWith(".json")).sort()) files[`registry/cards/${f}`] = await text(join(root, "registry", "cards", f));
   for (const f of (await readdir(join(root, "assets", "agents"))).filter((f) => f.endsWith(".md")).sort()) files[`assets/agents/${f}`] = await text(join(root, "assets", "agents", f));
+  files[SETUP] = await text(join(root, ...SETUP.split("/")));
   return files;
 }
 
@@ -24,6 +27,7 @@ export const render = (files: Record<string, string>) =>
 export const regenerate = async () => writeFile(OUT, render(await collect()));
 
 if (import.meta.main) {
+  await regenerateSetup();
   await regenerate();
   console.log(`wrote ${OUT}`);
 }

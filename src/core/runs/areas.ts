@@ -44,7 +44,7 @@ export function targetOf(projectDir: string, toolInput: unknown): { rel?: string
 }
 
 // The final component too: a link inside the project that points out must not hide where the write really lands.
-function leafReal(abs: string, root: string): string {
+export function leafReal(abs: string, root: string): string {
   try {
     if (lstatSync(abs).isSymbolicLink()) return safeReal(resolve(dirname(abs), readlinkSync(abs)));
     return safeReal(abs);
@@ -84,18 +84,45 @@ export function bashTargets(command: string): string[] {
   const word = String.raw`("[^"]+"|'[^']+'|[^\s;&|<>()]+)`;
   const add = (w: string | undefined) => {
     const t = (w ?? "").replace(/^"\u0001(\d+)"$/, (_, i) => quoted[Number(i)]!).replace(/^["']|["']$/g, "");
-    if (t && !t.startsWith("&") && !t.startsWith("-") && t !== "/dev/null" && !/^\/dev\/(stdout|stderr|tty)$/.test(t) && !t.includes("$")) out.push(t);
+    if (t && !t.startsWith("&") && !t.startsWith("-") && t !== "/dev/null" && !/^\/dev\/(stdout|stderr|tty)$/.test(t)) out.push(t); // a target with `$` is kept: the guard cannot verify it
   };
   for (const m of cmd.matchAll(new RegExp(String.raw`(?:^|[^<>0-9&=])\d?>{1,2}(?!=)\|?\s*${word}`, "g"))) add(m[1]);
   for (const m of cmd.matchAll(new RegExp(String.raw`\btee\b((?:\s+-[a-z]+)*)\s+${word}`, "g"))) add(m[2]);
-  for (const seg of cmd.split(/&&|\|\||;|\n/)) {
-    const toks = seg.trim().match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  // A pipeline stage is its own command; redirection words are not arguments (a `> file` target is read by the redirect scan above).
+  for (const seg of cmd.split(/&&|\|\||;|\n|\|/)) {
+    const raw = seg.trim().match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+    const toks: string[] = [];
+    for (let n = 0; n < raw.length; n++) {
+      if (/^(\d*|&)(>>?|<)$/.test(raw[n]!)) n++;
+      else if (!/^(\d*|&)(>>?|<)/.test(raw[n]!)) toks.push(raw[n]!);
+    }
     const i = toks.findIndex((t) => /^(sed|perl)$/.test(t));
-    if (i >= 0 && toks.slice(i + 1).some((t) => /^-[A-Za-z]*i/.test(t)) && toks.length > i + 1) add(toks[toks.length - 1]);
+    if (i >= 0 && toks.slice(i + 1).some((t) => /^-[A-Za-z]*i/.test(t)) && toks.length > i + 1) {
+      // every file argument; -e/-f (and --expression/--file) consume the next token as script; an empty -i suffix ('') is not a file
+      const un = (t: string) => t.replace(/^"\u0001(\d+)"$/, (_, n) => quoted[Number(n)]!).replace(/^["']|["']$/g, "");
+      const args = toks.slice(i + 1);
+      const takesScript = (t: string) => /^-[A-Za-z]*[ef]$/.test(t) || /^--(expression|file)$/.test(t);
+      let needScript = !args.some(takesScript);
+      for (let n = 0; n < args.length; n++) {
+        const t = args[n]!;
+        if (takesScript(t)) n++;
+        else if (t.startsWith("-") || un(t) === "") continue;
+        else if (needScript) needScript = false;
+        else add(t);
+      }
+    }
     const j = toks.findIndex((t) => /^(touch|rm|mkdir|rmdir|truncate)$/.test(t));
     if (j >= 0) for (const t of toks.slice(j + 1)) add(t);
     const k = toks.findIndex((t) => /^(cp|mv|install|ln)$/.test(t));
-    if (k >= 0) add(toks[toks.length - 1]);
+    if (k >= 0) {
+      // cp/install/ln only write the destination (last word or -t DIR); mv also removes its sources
+      const args = toks.slice(k + 1);
+      const words = args.filter((t) => !t.startsWith("-"));
+      const ti = args.findIndex((t) => /^(-t|--target-directory)$/.test(t));
+      const dir = ti >= 0 ? args[ti + 1] : args.find((t) => t.startsWith("--target-directory="))?.slice(19);
+      if (toks[k] === "mv") for (const t of words) add(t);
+      else add(dir ?? words.at(-1));
+    }
   }
   return [...new Set(out)];
 }

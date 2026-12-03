@@ -18,6 +18,7 @@ export function validatePlan(input: unknown, reg: Registry): Validated {
     if (plan.phases.length !== 1) bad("phases", "small tier needs exactly one phase");
     else if (plan.phases[0].kind !== "task") bad("phases.0.kind", "small tier phase must be kind task");
   }
+  else if (plan.phases.length < 1) bad("phases", `${plan.tier} tier needs at least one phase`);
   for (const [id, v] of Object.entries(plan.modes ?? {})) if (v === "on" && !reg.items.has(id)) bad(`modes.${id}`, `${id} is not a registry mode`);
   plan.phases.forEach((ph, pi) => {
     if (seen.has(ph.key)) bad(`phases.${pi}.key`, `duplicate key ${ph.key}`);

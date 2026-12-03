@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { doctor, worst } from "../../../src/core/install/doctor";
 import { ALLOW_TOOLS, hookEvents, hookTokens, mergeHooks, removeHooks } from "../../../src/core/install/hooks";
-import { type Run, install, manifestFile, uninstall } from "../../../src/core/install/install";
+import { type Run, copyRegistry, install, manifestFile, uninstall, sha } from "../../../src/core/install/install";
 import { PHASE_AGENT_KINDS } from "../../../src/core/runs/policies";
 import { installCmd } from "../../../src/cli/registry";
 import { migratePlugin } from "../../../src/core/plugins/migrate";
@@ -216,7 +216,7 @@ describe("doctor", () => {
 });
 
 describe("cli", () => {
-  test("unknown options and an unconfirmed remove-data are usage errors", async () => {
+  test("unknown options and an old uninstall flag are usage errors", async () => {
     const t = env();
     expect(await installCmd("install", ["--nope"], t.os)).toBe(2);
     expect(await installCmd("uninstall", ["--remove-data"], t.os)).toBe(2);
@@ -232,8 +232,11 @@ describe("review fixes", () => {
       await expect(install({ os: t.os, run: fakeClaude().run })).rejects.toThrow(/settings\.json:/);
       expect(fs.existsSync(t.home)).toBe(false);
     }
-    const mixed = { hooks: { Stop: [{ hooks: [{ type: "command", command: "mine" }, { type: "command", command: "x", statusMessage: "loadout: old" }] }] } };
+    const mixed = { hooks: { Stop: [{ hooks: [{ type: "command", command: "mine" }, { type: "command", command: "x", statusMessage: "loadout: gate" }] }] } };
     expect(removeHooks(mixed)).toEqual({ hooks: { Stop: [{ hooks: [{ type: "command", command: "mine" }] }] } });
+    // C14: a user hook whose message merely starts with "loadout" is not ours
+    const user = { hooks: { Stop: [{ hooks: [{ type: "command", command: "x", statusMessage: "loadout: my own thing" }] }] } };
+    expect(removeHooks(user)).toEqual(user);
   });
   test("a token that cannot be saved puts the old settings back", async () => {
     const t = env();
@@ -301,18 +304,19 @@ describe("slice 8 install", () => {
     expect(s.hooks.SessionStart[0].hooks[0]).toMatchObject({ type: "command", command: `${cl("/opt/lo bin/loadout")} hook session-start`, statusMessage: "loadout: session" });
     expect(s.hooks.SessionStart[0].matcher).toBe("startup|clear|resume|compact");
     expect(s.hooks.SessionEnd[0].hooks[0].command).toBe(`${cl("/opt/lo bin/loadout")} hook session-end`);
-    for (const n of ["load", "loadout-status", "loadout-why", "loadout-doctor"]) {
+    for (const n of ["loadout-status", "loadout-why", "loadout-off", "loadout-on"]) {
       const f = fs.readFileSync(path.join(t.claude, "skills", n, "SKILL.md"), "utf8");
       expect(f).toContain("disable-model-invocation: true");
       expect(f).toContain(`name: ${n}`);
     }
     expect(fs.readFileSync(path.join(t.claude, "skills", "loadout-why", "SKILL.md"), "utf8")).toContain("allowed-tools: mcp__loadout__loadout_why");
-    expect(fs.readFileSync(path.join(t.claude, "skills", "load", "SKILL.md"), "utf8")).toContain("$ARGUMENTS"); // DOGFOOD #57
-    fs.writeFileSync(path.join(t.claude, "skills", "load", "SKILL.md"), "---\nname: load\ndescription: my own\n---\nmine\n");
+    const mineFile = path.join(t.claude, "skills", "loadout-off", "SKILL.md");
+    const ours = fs.readFileSync(mineFile, "utf8");
+    fs.writeFileSync(mineFile, "---\nname: loadout-off\ndescription: my own\n---\nmine, I use loadout too\n"); // C8: mentioning loadout is not ours
     await install({ os: t.os, run: c.run, gateway: { command: "/opt/lo bin/loadout", args: ["gateway"] } });
-    expect(fs.readFileSync(path.join(t.claude, "skills", "load", "SKILL.md"), "utf8")).toContain("mine"); // a user's own skill is kept
-    fs.rmSync(path.join(t.claude, "skills", "load"), { recursive: true });
-    expect(fs.readFileSync(path.join(t.claude, "skills", "loadout-doctor", "SKILL.md"), "utf8")).toContain(`${cl("/opt/lo bin/loadout")} doctor --json`);
+    expect(fs.readFileSync(mineFile, "utf8")).toContain("mine"); // a user's own skill is kept
+    fs.writeFileSync(mineFile, ours);
+    expect(fs.readFileSync(path.join(t.claude, "skills", "loadout-on", "SKILL.md"), "utf8")).toContain(`${cl("/opt/lo bin/loadout")} on --project`);
     await uninstall({ os: t.os, run: c.run });
     expect(fs.readdirSync(path.join(t.claude, "skills"))).toEqual([]);
     expect(fs.existsSync(path.join(t.claude, "agents"))).toBe(true); // not ours to remove
@@ -445,3 +449,123 @@ test("DOGFOOD #84: the installed phase agents are not active links", async () =>
   expect(links.detail).toBe("none");
 });
 
+describe("C-section install fixes", () => {
+  test("C4: copyRegistry refuses a source inside the target and swaps in the new copy", async () => {
+    const t = env();
+    fs.mkdirSync(path.join(t.home, "registry", "items"), { recursive: true });
+    await expect(copyRegistry(t.home, t.home)).rejects.toThrow(/onto itself/);
+    expect(fs.existsSync(path.join(t.home, "registry", "items"))).toBe(true);
+    const src = path.join(t.d, "src", "registry");
+    fs.mkdirSync(path.join(src, "items"), { recursive: true });
+    fs.writeFileSync(path.join(src, "items", "a.yaml"), "x");
+    fs.writeFileSync(path.join(src, "lexicon.yaml"), "y");
+    fs.writeFileSync(path.join(t.home, "registry", "items", "stale.yaml"), "z");
+    await copyRegistry(path.join(t.d, "src"), t.home);
+    expect(fs.readdirSync(path.join(t.home, "registry", "items"))).toEqual(["a.yaml"]);
+    expect(fs.existsSync(path.join(t.home, "registry", "items.new"))).toBe(false);
+  });
+  test("C5: remove-data refuses a data folder that contains the Claude config", async () => {
+    const t = env();
+    const c = fakeClaude();
+    const o = { ...t.os, env: { ...t.os.env, LOADOUT_HOME: t.d } }; // t.d holds t.claude
+    await install({ os: o, run: c.run });
+    await expect(uninstall({ os: o, run: c.run, removeData: true })).rejects.toThrow(/refusing to remove/);
+    expect(fs.existsSync(t.claude)).toBe(true);
+  });
+  test("C15: settings backups are pruned to the last few", async () => {
+    const t = env();
+    const c = fakeClaude();
+    fs.writeFileSync(path.join(t.claude, "settings.json"), "{}");
+    for (let i = 0; i < 8; i++) {
+      await install({ os: t.os, run: c.run });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect(fs.readdirSync(path.join(t.home, "backups")).length).toBe(6); // newest 5 plus the pre-install one
+    const m = JSON.parse(fs.readFileSync(manifestFile(t.home), "utf8"));
+    expect(m.backups.length).toBe(6);
+    expect(fs.existsSync(m.backups[0])).toBe(true);
+  });
+  test("B: the first (pre-install) backup survives pruning", async () => {
+    const t = env();
+    const c = fakeClaude();
+    fs.writeFileSync(path.join(t.claude, "settings.json"), JSON.stringify(ORIGINAL));
+    for (let i = 0; i < 9; i++) {
+      await install({ os: t.os, run: c.run });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const m = JSON.parse(fs.readFileSync(manifestFile(t.home), "utf8"));
+    expect(JSON.parse(fs.readFileSync(m.backups[0], "utf8"))).toEqual(ORIGINAL);
+  });
+  test("a command an earlier version installed is removed on reinstall, unless the user edited it", async () => {
+    const t = env();
+    const c = fakeClaude();
+    await install({ os: t.os, run: c.run });
+    const m = JSON.parse(fs.readFileSync(manifestFile(t.home), "utf8"));
+    const old = ["loadout-pin", "loadout-doctor"].map((n) => path.join(t.claude, "skills", n, "SKILL.md"));
+    for (const f of old) {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, "old command\n");
+      m.changes.push({ kind: "file", path: f, sha256: sha("old command\n") });
+    }
+    fs.writeFileSync(manifestFile(t.home), JSON.stringify(m));
+    fs.writeFileSync(old[1]!, "my edit\n");
+    await install({ os: t.os, run: c.run });
+    expect(fs.existsSync(old[0]!)).toBe(false);
+    expect(fs.readFileSync(old[1]!, "utf8")).toBe("my edit\n");
+  });
+  test("A: our own command skills are replaced after the manifest is lost; a user's skill is kept", async () => {
+    const t = env();
+    const c = fakeClaude();
+    await install({ os: t.os, run: c.run });
+    const load = path.join(t.claude, "skills", "loadout-off", "SKILL.md");
+    const status = path.join(t.claude, "skills", "loadout-status", "SKILL.md");
+    fs.writeFileSync(load, fs.readFileSync(load, "utf8").replace("Run this command", "Run this OLD command")); // stale text, marker intact
+    fs.writeFileSync(status, "---\nname: loadout-status\n---\nmy own, mentions loadout\n");
+    fs.rmSync(manifestFile(t.home));
+    await install({ os: t.os, run: c.run });
+    expect(fs.readFileSync(load, "utf8")).not.toContain("OLD");
+    expect(fs.readFileSync(status, "utf8")).toContain("my own");
+  });
+});
+
+describe("review: lock repair and install", () => {
+  test("a missing lock is repaired by registry build, which doctor --fix runs", async () => {
+    const { repairs } = await import("../../../src/core/install/fix");
+    const { registryCmd } = await import("../../../src/cli/registry");
+    const t = env();
+    const c = fakeClaude();
+    await install({ os: t.os, run: c.run });
+    fs.rmSync(path.join(t.home, "registry", "registry.lock.json"));
+    const lock = (await doctor({ os: t.os, run: c.run })).find((x) => x.name === "registry lock")!;
+    expect(lock.fix).toBe("run: loadout registry build");
+    expect(repairs([lock]).todo).toEqual(["registry build"]);
+    const q = process.stdout.write;
+    process.stdout.write = (() => true) as typeof q;
+    try { expect(await registryCmd(["build"], t.os)).toBe(0); } finally { process.stdout.write = q; }
+    expect((await doctor({ os: t.os, run: c.run })).find((x) => x.name === "registry lock")!.status).toBe("ok");
+  });
+  test("install keeps an untouched copy of an older pin active when the pin moved and the network is down", async () => {
+    const { loadRegistry } = await import("../../../src/core/registry/load");
+    const { readLock } = await import("../../../src/core/registry/lock");
+    const { registryDirFor } = await import("../../../src/core/registry/dirs");
+    const t = env();
+    const c = fakeClaude();
+    await install({ os: t.os, run: c.run });
+    const reg = await loadRegistry(registryDirFor(t.os, t.home));
+    const id = [...reg.items.values()].find((i) => i.type === "skill" && i.source)!.id;
+    const dir = path.join(t.home, "library", id.replaceAll("/", "__"));
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "SKILL.md"), "old pin content");
+    const { hashSource } = await import("../../../src/core/registry/lock");
+    const old = (await hashSource(dir))!;
+    fs.writeFileSync(path.join(t.home, "library", "library.json"), JSON.stringify({ [id]: { sha256: old } }));
+    const o = { ...t.os, env: { ...t.os.env, LOADOUT_TARBALL_BASE: "http://127.0.0.1:1" } };
+    await install({ os: o, run: c.run });
+    expect((await readLock(t.home))!.items[id]!.sha256).toBe(old);
+  });
+  test("copyRegistry guard: a source in a folder named ..claude inside the target is still inside", async () => {
+    const t = env();
+    fs.mkdirSync(path.join(t.home, "registry", "..claude", "registry"), { recursive: true });
+    await expect(copyRegistry(path.join(t.home, "registry", "..claude"), t.home)).rejects.toThrow(/onto itself/);
+  });
+});

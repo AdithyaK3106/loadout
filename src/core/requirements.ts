@@ -13,8 +13,8 @@ export interface ReqEnv {
 // First unmet requirement as a short reason with a fix hint, or undefined (FR-A6, FR-S2). Never includes a secret's value.
 export async function unmet(item: RegistryItem, env: ReqEnv): Promise<string | undefined> {
   if (!item.platforms.includes(env.platform)) return `not supported on ${env.platform}`;
-  if (env.selected && !env.selected(item)) return `not selected: run "loadout add"`;
-  if (item.trust === "community" && !env.trusted.includes(item.id)) return `community item: run "loadout trust ${item.id}" first`;
+  if (env.selected && !env.selected(item)) return "not selected: switch it on with loadout ai add";
+  if (item.trust === "community" && !env.trusted.includes(item.id)) return "community item not trusted yet: add it again with loadout ai add --from and review it";
   const r = item.requires;
   if (!r) return undefined;
   for (const b of r.binaries) if (!env.hasBinary(b)) return `needs "${b}" on PATH`;

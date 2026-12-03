@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import type { Os } from "../../../src/platform/paths";
 import { realOs } from "../../../src/platform/paths";
 import fs from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claudeCheck, loadSpike } from "../../spikes/run";
+import { tmpDir } from "../../helpers/tmp";
 
 const os = (env: Record<string, string>): Os => ({ ...realOs(), env });
 
@@ -24,7 +24,7 @@ describe("claudeCheck", () => {
 });
 
 describe("loadSpike", () => {
-  const dir = fs.mkdtempSync(join(tmpdir(), "loadout-loadspike-"));
+  const dir = tmpDir("loadout-loadspike-");
   test("missing file is unknown (undefined)", async () => {
     expect(await loadSpike(join(dir, "nope.ts"), "nope")).toBeUndefined();
   });

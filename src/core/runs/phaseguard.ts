@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, posix, relative, resolve, sep } from "node:path";
-import { allowedAreas, bashTargets, classify, targetOf, WRITE_TOOLS } from "./areas";
+import { allowedAreas, bashTargets, classify, leafReal, targetOf, WRITE_TOOLS } from "./areas";
 import { inside } from "./gates";
 import type { PhaseState } from "./store";
 
@@ -12,10 +12,12 @@ export type PhaseVerdict = { kind: "none" } | { kind: "deny"; reason: string; re
 
 // DOGFOOD #20/#35: Claude Code's session scratchpad (<tmp>/claude-<uid>/...) is for probe scripts, so any phase may write there.
 const TMP = (() => { try { return realpathSync.native(tmpdir()); } catch { return tmpdir(); } })();
+// abs is the real path (targetOf resolved links), so a link inside the scratchpad does not count.
 const scratch = (abs: string) => [TMP, tmpdir()].some((t) => inside(t, abs) && relative(t, abs).split(sep)[0]!.startsWith("claude-") && relative(t, abs).includes(sep));
 
 // DOGFOOD #74: the run's own scratch folder. Its path comes from run.json, a file in the project, so only <tmp>/loadout-<run>-* counts.
-const runScratch = (c: PhaseGuardCtx) => (c.scratch && dirname(c.scratch) === TMP && basename(c.scratch).startsWith(`loadout-${c.runId}-`) ? c.scratch : undefined);
+export const validScratch = (runId: string, scratch?: string) => (scratch && dirname(scratch) === TMP && basename(scratch).startsWith(`loadout-${runId}-`) ? scratch : undefined);
+const runScratch = (c: PhaseGuardCtx) => validScratch(c.runId, c.scratch);
 // targetOf resolves links, so a link in the folder that points elsewhere is not "in" it.
 const inScratch = (abs: string, c: PhaseGuardCtx) => !!runScratch(c) && targetOf(runScratch(c)!, { file_path: abs })?.rel !== undefined;
 
@@ -35,7 +37,7 @@ function check(file: unknown, key: "file_path" | "path", c: PhaseGuardCtx): Phas
   const t = targetOf(c.projectDir, { [key]: file });
   if (!t) return { kind: "none" };
   if (t.outside && inScratch(resolve(c.projectDir, String(file)), c)) return { kind: "none" };
-  if (t.outside && scratch(resolve(c.projectDir, String(file)))) return { kind: "none" };
+  if (t.outside && scratch(leafReal(resolve(c.projectDir, String(file)), c.projectDir))) return { kind: "none" };
   if (t.outside) return { kind: "deny", reason: `outside the project: phase ${c.phase.key} (${c.phase.kind}) may only write inside it` };
   const area = classify(t.rel!);
   if (area === "git") return { kind: "deny", reason: "the .git folder is never written by a phase" };
@@ -43,7 +45,7 @@ function check(file: unknown, key: "file_path" | "path", c: PhaseGuardCtx): Phas
     // Only the phase's own handoff files: never run.json (it holds the run's state) or another phase's files.
     const rel = t.rel!.split("\\").join("/");
     const dir = posix.join(".loadout", "runs", c.runId);
-    const own = rel === c.phase.handoff.path || (posix.dirname(rel) === dir && posix.basename(rel).startsWith(`${c.phase.key}-`) && posix.basename(rel) !== "run.json");
+    const own = rel === c.phase.handoff.path || rel === posix.join(dir, `${c.phase.key}-brief.md`);
     return own && allowed.includes("run") ? { kind: "none" } : { kind: "deny", reason: `loadout's own files are off limits: ${c.phase.key} may write ${c.phase.handoff.path || "its handoff"} only` };
   }
   if (!allowed.includes(area)) return { kind: "deny", reason: `outside phase write area: ${c.phase.key} (${c.phase.kind}) may write ${allowed.filter((a) => a !== "run").join(", ") || "nothing but its handoff"}, not ${area} (${t.rel})`, release: "area" };
@@ -60,6 +62,7 @@ export function phaseGuard(tool: string, toolInput: unknown, c: PhaseGuardCtx): 
     // Best effort: the files a command visibly writes. A script or `python -c` is not seen.
     const base = bashBase(i.command, c);
     for (const f of bashTargets(i.command)) {
+      if (f.includes("$") && allowedAreas(c.phase.kind)) return { kind: "deny", reason: `cannot verify the write target "${f.slice(0, 80)}": it uses a variable; give the path in full` };
       const v = check(base ? resolve(base, f) : f, "file_path", c);
       if (v.kind === "deny") return v;
     }
